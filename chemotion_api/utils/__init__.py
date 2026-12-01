@@ -285,7 +285,16 @@ def clean_generic_field(field_obj: dict, values: Any, field_mapping: dict | str 
     if type(sub_fields) is list and len(sub_fields) > 0:
         if field_obj.get('type') == 'input-group':
             for (idx, val) in enumerate(values):
-                clean_generic_field(sub_fields[idx], val)
+                sub_field = sub_fields[idx]
+                if sub_field.get('type') == 'label':
+                    # fixed text of the template: the element form shows it but does not let the user edit it
+                    if val != sub_field.get('value'):
+                        label = field_obj.get('label') or field_obj.get('field')
+                        raise ValueError(f'Invalid value for field "{label}": part {idx + 1} is the fixed label '
+                                         f'{sub_field.get("value")!r} of the template and cannot be changed, '
+                                         f'got {val!r}. Leave it as it was read.')
+                    continue
+                clean_generic_field(sub_field, val)
 
         elif field_obj.get('type') == 'table':
             field_obj['sub_values'] = value_list = field_obj.get('sub_values', [])
