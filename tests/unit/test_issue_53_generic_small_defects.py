@@ -156,3 +156,16 @@ def test_a_new_formula_field_has_five_decimal_places_as_in_the_designer():
     assert calc.decimal == 5
     assert calc.to_dict()['decimal'] == 5
 
+
+# --- found while fixing: the label stored with a condition -----------------------------------
+
+def test_a_condition_is_stored_as_the_designer_stores_it():
+    # chem-generic-ui 2.3.2 stores {id, field, layer, value}; the client stored "label": "TEST" as well
+    layer = _new_layer()
+    source = layer.add_field(FieldType.TEXT, 'Notes')
+    target = layer.add_field(FieldType.TEXT, 'Details')
+    target.add_condition(source, 'yes')
+    stored = target.to_dict()['cond_fields']
+    assert len(stored) == 1
+    assert set(stored[0]) == {'id', 'field', 'layer', 'value'}
+    assert (stored[0]['field'], stored[0]['layer'], stored[0]['value']) == (source.field, layer.key, 'yes')

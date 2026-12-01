@@ -44,10 +44,10 @@ class ConditionHandler:
 
         if self.cond_fields is None:
             self.cond_fields = []
+        # the shape the designer (chem-generic-ui 2.3.2) stores: no label
         self.cond_fields.append({
             "id": uuid.uuid4().__str__(),
             "field": field.field,
-            "label": "TEST",
             "layer": field.layer_key,
             "value": value
         })
