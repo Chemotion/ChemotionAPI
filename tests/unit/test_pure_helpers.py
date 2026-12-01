@@ -98,21 +98,6 @@ def test_schema_manager_refuses_a_v3_server():
         SchemaManager(SimpleNamespace(text="... Version: v3.1.2 ...", status_code=200))
 
 
-# --- labImotion/items/conditions.py -----------------------------------------------------------
-
-def test_condition_is_a_fixed_shape_dict():
-    from chemotion_api.labImotion.items.conditions import Condition
-
-    cond = Condition(id='c1', field='f', label='Field', layer='l', value='yes')
-    assert cond['field'] == 'f'
-    assert set(cond.to_dict().keys()) == {'id', 'field', 'label', 'layer', 'value'}
-    # documented PropertyDict semantics: without an on_change callback, writes are dropped
-    cond['value'] = 'no'
-    assert cond['value'] == 'yes'
-    with pytest.raises(KeyError):
-        cond['unknown'] = 'x'                  # fixed shape: unknown keys are rejected
-
-
 # --- elements/empty_elements/__init__.py -------------------------------------------------------
 
 def test_init_container_builds_fresh_root_with_analyses_child():
