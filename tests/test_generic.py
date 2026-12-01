@@ -9,11 +9,13 @@ def test_new_generics(instance_with_collection):
     assert 'try' in all_element_classes
 
     a = col.new_generic('try')
-    a.properties['Nr. 1']['Group'][0] = 'Name'
+    # part 0 of 'Group' is the template's fixed label: it is left as read (#53)
+    label = a.properties['Nr. 1']['Group'][0]
     a.properties['Nr. 1']['Group'][1] = 1
     a.properties['Nr. 1']['Group'][2] = 'DOI---1'
     a.save()
     a1 = instance.get_generic_by_name('try', a.id)
+    assert a1.properties['Nr. 1']['Group'][0] == label
     a1_copy = instance.get_generic_by_label('Tryout', a.id)
     assert a1.id == a1_copy.id
 
