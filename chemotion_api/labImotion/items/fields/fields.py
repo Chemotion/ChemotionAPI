@@ -86,7 +86,7 @@ class FormulaFieldField(BaseField):
         super().__init__(sr, layer_key, json_data)
         self._formula = ""
         self._decimal = 2
-        self._can_adjust = True
+        self._can_adjust = False  # as the designer: unset, read as false by the element form
         self._parse_json()
 
     @property
