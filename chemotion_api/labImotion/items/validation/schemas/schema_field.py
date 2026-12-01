@@ -179,8 +179,10 @@ generic_schema = {
         "cond_operator": {
             "type": "number"
         },
+        # The designer stores 5 (an int) for a new formula field and a string once the input is
+        # edited; it reads both with parseInt.
         "decimal": {
-            "type": "string"
+            "type": ["integer", "string"]
         },
         "formula": {
             "type": "string"

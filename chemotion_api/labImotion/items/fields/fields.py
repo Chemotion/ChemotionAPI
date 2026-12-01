@@ -100,15 +100,22 @@ class FormulaFieldField(BaseField):
         self._can_adjust = value
 
     @property
-    def decimal(self) -> str:
-        return str(self._decimal)
+    def decimal(self) -> int:
+        """Number of decimal places of the computed value. An int, as on a table formula column
+        (:attr:`TSFormula.decimal <chemotion_api.labImotion.items.fields.table_sub_fields.TSFormula.decimal>`);
+        the designer stores an int or a string and reads both with ``parseInt``."""
+        return self._decimal
 
     @decimal.setter
-    def decimal(self, value: str | int):
-        if isinstance(value, int):
-            value = str(value)
-        if re.match(r"^[0-9]+$", value) is None:
-            raise TypeError(f"decimal {type(value)} not supported. Must be a positive integer as string.")
+    def decimal(self, value: int | str):
+        if isinstance(value, bool) or not isinstance(value, int | str):
+            raise TypeError(f"decimal {type(value)} not supported, use an int")
+        if isinstance(value, str):
+            if not (value.strip().isascii() and value.strip().isdigit()):
+                raise ValueError(f"decimal must be a whole number of 0 or more: {value!r}")
+            value = int(value)
+        if value < 0:
+            raise ValueError("decimal must be 0 or more")
         self._decimal = value
 
     @property
