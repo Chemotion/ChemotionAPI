@@ -125,3 +125,25 @@ def test_a_formula_field_refuses_a_decimal_that_is_not_a_whole_number(value, err
     calc = _new_layer().add_field(FieldType.FORMULA_FIELD, 'calc')
     with pytest.raises(error):
         calc.decimal = value
+
+
+# --- 4. canAdjust of a formula field --------------------------------------------------------
+
+def test_a_new_formula_field_cannot_be_adjusted_as_in_the_designer():
+    calc = _new_layer().add_field(FieldType.FORMULA_FIELD, 'calc')
+    assert calc.canAdjust is False
+    assert calc.to_dict()['canAdjust'] is False
+
+
+def test_a_formula_field_without_can_adjust_stays_unadjustable_on_save():
+    # the designer leaves canAdjust unset until the checkbox is ticked; the element form reads that as false
+    klass = _klass({'type': 'formula-field', 'field': 'calc', 'formula': '', 'decimal': 5})
+    assert _field(klass, 'calc').canAdjust is False
+    assert _saved(klass, 'calc').get('canAdjust', False) is False
+
+
+@pytest.mark.parametrize('stored', [True, False])
+def test_a_stored_can_adjust_is_kept(stored):
+    klass = _klass({'type': 'formula-field', 'field': 'calc', 'formula': '', 'decimal': 5, 'canAdjust': stored})
+    assert _field(klass, 'calc').canAdjust is stored
+    assert _saved(klass, 'calc')['canAdjust'] is stored
