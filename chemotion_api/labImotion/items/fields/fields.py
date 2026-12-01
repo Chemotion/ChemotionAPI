@@ -85,7 +85,7 @@ class FormulaFieldField(BaseField):
     def __init__(self, sr: StructureRegistry, layer_key: str, json_data: dict):
         super().__init__(sr, layer_key, json_data)
         self._formula = ""
-        self._decimal = 2
+        self._decimal = 5  # as the designer sets it when a field becomes a formula field
         self._can_adjust = False  # as the designer: unset, read as false by the element form
         self._parse_json()
 

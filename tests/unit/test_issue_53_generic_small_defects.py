@@ -147,3 +147,12 @@ def test_a_stored_can_adjust_is_kept(stored):
     klass = _klass({'type': 'formula-field', 'field': 'calc', 'formula': '', 'decimal': 5, 'canAdjust': stored})
     assert _field(klass, 'calc').canAdjust is stored
     assert _saved(klass, 'calc')['canAdjust'] is stored
+
+
+# --- found while fixing: a new formula field's decimal ---------------------------------------
+
+def test_a_new_formula_field_has_five_decimal_places_as_in_the_designer():
+    calc = _new_layer().add_field(FieldType.FORMULA_FIELD, 'calc')
+    assert calc.decimal == 5
+    assert calc.to_dict()['decimal'] == 5
+
