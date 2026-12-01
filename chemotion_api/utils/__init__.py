@@ -302,6 +302,10 @@ def clean_generic_field(field_obj: dict, values: Any, field_mapping: dict | str 
         field_obj['value'] = values['value']
         field_obj['value_system'] = values['unit']
     elif field_obj.get('type') == 'drag_element':
+        if not isinstance(values, Mapping) or 'value' not in values:
+            label = field_obj.get('label') or field_obj.get('field')
+            raise ValueError(f'Invalid value for field "{label}": a drag_element field needs the dict it reads as, '
+                             f'{{"value": ...}}, got {values!r}.')
         field_obj['value'] = values['value']
     else:
         field_obj['value'] = values
