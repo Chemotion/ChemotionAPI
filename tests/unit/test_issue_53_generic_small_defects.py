@@ -1,8 +1,12 @@
 """Issue #53: small defects in the generic-element (LabIMotion) code."""
 import copy
+import json
+import os
 
 import pytest
 
+from chemotion_api.labImotion import GenericElementKlass
+from chemotion_api.labImotion.items.options import FieldType, SubTableFieldType
 from chemotion_api.utils import clean_generic_field, parse_generic_field
 
 
@@ -57,3 +61,67 @@ def test_an_unchanged_label_part_without_a_value_is_left_as_stored():
     del field['sub_fields'][0]['value']
     clean_generic_field(field, [None, '12'])
     assert field['sub_fields'][0] == {'id': 'a', 'type': 'label'}
+
+
+# --- 3. decimal of a formula field and of a table formula column ----------------------------
+
+FIXTURE = os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'GenericElement.json')
+LAYER = 'aaa'
+
+
+def _klass(*extra_fields) -> GenericElementKlass:
+    with open(FIXTURE) as f:
+        data = json.load(f)
+    for where in ('properties_template', 'properties_release'):
+        layer = data[where]['layers'][LAYER]
+        for i, field in enumerate(extra_fields):
+            layer['fields'].append({'label': field['field'], 'default': '', 'position': 100 + i,
+                                    'required': False, 'sub_fields': [], 'text_sub_fields': [],
+                                    **copy.deepcopy(field)})
+    return GenericElementKlass(data, None)
+
+
+def _field(klass, name):
+    layer = next(lay for lay in klass.properties.layers if lay.key == LAYER)
+    return next(f for f in layer.fields if f.field == name)
+
+
+def _saved(klass, name):
+    layers = klass.to_dict()['properties_template']['layers']
+    return next(f for f in layers[LAYER]['fields'] if f['field'] == name)
+
+
+def _new_layer():
+    with open(FIXTURE) as f:
+        klass = GenericElementKlass(json.load(f), None)
+    return klass.properties.add_new_layer('Extra')
+
+
+# The designer stores 5 (an int) when a field becomes a formula field, and a string once the
+# decimal input is edited.
+@pytest.mark.parametrize('stored', [5, '5'])
+def test_a_formula_field_reads_its_decimal_as_an_int(stored):
+    formula = {'type': 'formula-field', 'field': 'calc', 'formula': '', 'decimal': stored}
+    klass = _klass(formula)
+    assert _field(klass, 'calc').decimal == 5
+    assert _saved(klass, 'calc')['decimal'] == 5
+
+
+def test_formula_field_and_table_formula_column_take_the_same_decimal():
+    layer = _new_layer()
+    calc = layer.add_field(FieldType.FORMULA_FIELD, 'calc')
+    table = layer.add_field(FieldType.TABLE, 'tab')
+    column = table.add_subfield(SubTableFieldType.FORMULA_FIELD, "col")
+    for value, expected in ((3, 3), ('4', 4), (0, 0)):
+        calc.decimal = value
+        column.decimal = calc.decimal
+        assert calc.decimal == column.decimal == expected
+    assert calc.to_dict()['decimal'] == 0
+
+
+@pytest.mark.parametrize('value, error', [(-1, ValueError), ('-1', ValueError), ('1.5', ValueError),
+                                          ('', ValueError), (1.5, TypeError), (True, TypeError)])
+def test_a_formula_field_refuses_a_decimal_that_is_not_a_whole_number(value, error):
+    calc = _new_layer().add_field(FieldType.FORMULA_FIELD, 'calc')
+    with pytest.raises(error):
+        calc.decimal = value
