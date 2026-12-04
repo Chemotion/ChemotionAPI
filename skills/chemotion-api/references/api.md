@@ -210,7 +210,7 @@ Property keys (`reaction.properties[...]`):
 | status | str | '', Planned, Running, Done, Analyses Pending, Successful, Not Successful |
 | purification | list[str] | Flash-Chromatography, TLC, HPLC, Extraction, Distillation, Dialysis, Filtration, Sublimation, Crystallisation, Recrystallisation, Precipitation |
 | temperature | Temperature | |
-| timestamp_start, timestamp_stop | datetime | duration is computed on save |
+| timestamp_start, timestamp_stop | datetime | day first, as the ELN stores them (`17/11/2026 18:45:00` is 17 November); an unchanged value is saved back as the exact text loaded; a text in another format stays a str; duration is computed on save |
 | vessel_size | {'amount': float, 'unit': 'l'/'ml'} | |
 | dangerous_products | list | |
 | gaseous | bool | same as gas_schema |
