@@ -3,6 +3,23 @@
 The version scheme tracks the server: `401.x.y` ↔ ELN 4.0.x (from 4.0.1; 401.1.2 is tested
 against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 
+## 402.0.2 — reaction start and stop times are day first; built-in types the server does not list
+
+### Fixed
+
+- **A reaction's start and stop times are read and written day first** (#72), as the ELN stores
+  them (`DD/MM/YYYY hh:mm:ss`): `17/11/2026 18:45:00` is 17 November. They were read month first,
+  so a day above 12 did not parse and every save of the reaction deleted both times, and a day of
+  12 or below had day and month swapped. A time left unchanged is saved back as exactly the text
+  loaded; a stored text in another format stays a `str` in `properties` and is saved back
+  unchanged instead of being deleted.
+- **Built-in element types work when the server's element type list leaves them out** (#71).
+  The list (`/api/v1/generic_elements/klasses.json`) holds only the active rows of LabIMotion's
+  `element_klasses` table, so a server whose `sample` row is deactivated or missing listed no
+  `sample`, and `get_sample` raised `The server has no element type "sample"`. Every built-in
+  type the client models is now always present in `all_element_classes`; generic types are
+  looked up as before.
+
 ## 401.1.2 — tested against ELN 4.0.2; Triethylamine; a sample is in a reaction only once
 
 Tested against `complat/chemotion:eln-4.0.2` (digest-pinned; `/about` reports `v4.0.2`): the
