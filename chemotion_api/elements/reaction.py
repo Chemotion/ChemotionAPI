@@ -1056,7 +1056,10 @@ class Reaction(AbstractElement):
         self._sent_variations: list | dict | None = None
         self._yield_value_cache = None
 
-    datetime_format = '%m/%d/%Y %H:%M:%S'
+    #: The format of ``timestamp_start`` and ``timestamp_stop``. The ELN stores both as text and
+    #: writes them day first (``DD/MM/YYYY hh:mm:ss``, its ``toLocaleString('en-GB')``), so
+    #: ``17/11/2026 18:45:00`` is 17 November.
+    datetime_format = '%d/%m/%Y %H:%M:%S'
 
     def _set_json_data(self, json_data: dict):
         super()._set_json_data(json_data)
@@ -1152,8 +1155,10 @@ class Reaction(AbstractElement):
         :key solvents: {:class:`chemotion_api.elements.reaction.MaterialList`}
         :key purification_solvents: {:class:`chemotion_api.elements.reaction.MaterialList`}
         :key temperature: {:class:`chemotion_api.elements.reaction.Temperature`}
-        :key timestamp_start: {datetime.datetime}
-        :key timestamp_stop: {datetime.datetime} the duration is computed from start and stop
+        :key timestamp_start: {datetime.datetime} read and written day first (``DD/MM/YYYY hh:mm:ss``,
+            :attr:`datetime_format`); a stored text in another format is kept as that {str} and
+            saved back unchanged; ``None`` or ``''`` clears it
+        :key timestamp_stop: {datetime.datetime} like timestamp_start; the duration is computed from start and stop
         :key name: {str}
         :key description: {str|dict} A Quill.js text (https://quilljs.com/docs/delta). A plain string is converted.
         :key observation: {str|dict} A Quill.js text (https://quilljs.com/docs/delta). A plain string is converted.
@@ -1372,13 +1377,21 @@ class Reaction(AbstractElement):
         def parse_timestamp(raw):
             if raw is WITHHELD:
                 return WITHHELD     # shared below full detail; not the same as "no timestamp"
-            try:
-                return datetime.strptime(cast(str, raw), self.datetime_format)
-            except (ValueError, TypeError):
+            if not isinstance(raw, str) or not raw.strip():
                 return None
+            try:
+                return datetime.strptime(raw, self.datetime_format)
+            except ValueError:
+                # The ELN stores free text here. Keep what it holds, so a save sends it back
+                # instead of '' (which deleted it).
+                return raw
 
         timestamp_start = parse_timestamp(self.json_data.get('timestamp_start'))
         timestamp_stop = parse_timestamp(self.json_data.get('timestamp_stop'))
+        # What was loaded, so an unchanged value is saved as exactly the text the ELN sent
+        # (`5/11/2026 10:00:00` stays unpadded, for one).
+        self._loaded_timestamps = {'timestamp_start': (timestamp_start, self.json_data.get('timestamp_start')),
+                                   'timestamp_stop': (timestamp_stop, self.json_data.get('timestamp_stop'))}
 
         raw_dict = {
             'name': self.json_data.get('name'),
@@ -1552,14 +1565,8 @@ class Reaction(AbstractElement):
             except (ValueError, TypeError) as e:
                 logger.warning("Could not persist reaction yield onto product[0].equivalent: %s", e)
 
-        try:
-            timestamp_start = cast(datetime, self.properties.get('timestamp_start')).strftime(self.datetime_format)
-        except (AttributeError, ValueError, TypeError):
-            timestamp_start = ''
-        try:
-            timestamp_stop = cast(datetime, self.properties.get('timestamp_stop')).strftime(self.datetime_format)
-        except (AttributeError, ValueError, TypeError):
-            timestamp_stop = ''
+        timestamp_start = self._clean_timestamp('timestamp_start')
+        timestamp_stop = self._clean_timestamp('timestamp_stop')
         serialize_data['name'] = self.properties.get('name')
         # An explicit assignment wins; otherwise report what the products actually carry after
         # update_equivalent(), rather than the value this reaction was loaded with.
@@ -1635,6 +1642,25 @@ class Reaction(AbstractElement):
                                         else get_prop_or_json('variations'))
 
         return serialize_data
+
+    def _clean_timestamp(self, key: str) -> str:
+        """The text to send for ``timestamp_start`` or ``timestamp_stop``.
+
+        An unchanged value goes back exactly as the ELN sent it; a changed :class:`datetime` is
+        written day first (:attr:`datetime_format`); a text is sent as it is. Anything else
+        (``None``, a withheld value) is sent as ``''``, as before.
+        """
+        value = self.properties.get(key)
+        loaded, raw = getattr(self, '_loaded_timestamps', {}).get(key, (None, None))
+        if value is WITHHELD:
+            return ''
+        if isinstance(value, datetime):
+            if isinstance(raw, str) and isinstance(loaded, datetime) and value == loaded:
+                return raw
+            return value.strftime(self.datetime_format)
+        if isinstance(value, str):
+            return value
+        return ''
 
     def _calc_duration(self):
         a, b = self.properties.get('timestamp_stop'), self.properties.get('timestamp_start')

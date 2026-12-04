@@ -8,6 +8,7 @@ import os.path
 from chemotion_api.user import User
 
 from chemotion_api.elements.empty_elements import init_container
+from chemotion_api.elements.registry import registered_element_types
 
 from chemotion_api.utils import resource_path
 from chemotion_api.utils.solvent_manager import get_solvent_list, get_solvent_info
@@ -71,7 +72,24 @@ class ElementManager:
         return version_list
 
 
+    @staticmethod
+    def _builtin_klass(name: str) -> dict:
+        """The entry for a built-in element type the server's list leaves out, with the label and
+        icon the ELN's own entry has (``GenericElementsInit``: ``name.titleize``)."""
+        label = name.replace('_', ' ').title()
+        return {'name': name, 'label': label, 'desc': f'ELN {label}', 'icon_name': f'icon-{name}',
+                'klass_prefix': '', 'is_generic': False}
+
     def get_all_classes(self):
+        """
+        The element types: every type ``/api/v1/generic_elements/klasses.json`` lists, then each
+        built-in type the client models that the list leaves out, then ``generic_element``.
+
+        The list holds the *active* rows of LabIMotion's ``element_klasses`` table, and the built-in
+        types are rows there as well. A server lists no ``sample`` when that row is deactivated
+        (``de_activate_klass`` accepts any element klass) or missing, but its routes still work, so
+        a built-in type never depends on the list.
+        """
         get_url = "/api/v1/generic_elements/klasses.json"
         res = self._session.get(get_url)
         if res.status_code != 200:
@@ -79,6 +97,9 @@ class ElementManager:
         all_classes = {}
         for x in res.json()['klass']:
             all_classes[x['name']] = x
+        for name in registered_element_types():
+            if name not in all_classes:
+                all_classes[name] = self._builtin_klass(name)
         all_classes['generic_element'] = {
             'is_generic': True,
             'name': 'generic_element',
