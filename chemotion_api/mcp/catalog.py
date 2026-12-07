@@ -120,8 +120,8 @@ def validate(tool: Tool, arguments: Any) -> None:
     validator = Draft202012Validator(tool.input_schema)
     try:
         errors = sorted(validator.iter_errors(arguments), key=lambda e: [str(p) for p in e.absolute_path])
-    except RecursionError as e:
-        raise InvalidArguments(f"Invalid arguments for {tool.name}: nested too deeply") from e
+    except RecursionError as deep:
+        raise InvalidArguments(f"Invalid arguments for {tool.name}: nested too deeply") from deep
     if errors:
         lines = []
         for e in errors:
