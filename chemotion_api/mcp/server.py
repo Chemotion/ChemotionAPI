@@ -3,10 +3,13 @@ import logging
 import sys
 from typing import Any
 
-import anyio
+# The SDK comes first: without the `mcp` extra its dependency anyio is missing too, and
+# `chemotion_api mcp` only turns a missing `mcp` module into the install hint.
 import mcp.types as types
 from mcp.server import Server, ServerRequestContext
 from mcp.server.stdio import stdio_server
+
+import anyio
 
 from chemotion_api.mcp import catalog
 from chemotion_api.mcp.render import client_version

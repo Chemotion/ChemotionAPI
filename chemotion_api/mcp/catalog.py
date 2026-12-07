@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from jsonschema import Draft202012Validator
 
-from chemotion_api.mcp.render import EFFECTS, Snippet
+from chemotion_api.mcp.render import EFFECTS, Snippet, UnrenderableValue
 
 Effect = Literal["read", "write", "destructive"]
 
@@ -67,7 +67,7 @@ def check_tool(tool: Tool) -> None:
         raise ValueError(f"{n}: the input schema must be an object with additionalProperties: false")
     props = schema.get("properties", {})
     for p, spec in props.items():
-        if not spec.get("description"):
+        if not isinstance(spec, dict) or not spec.get("description"):
             raise ValueError(f"{n}: property {p!r} has no description")
     if tool.effect == "destructive":
         if props.get("confirm", {}).get("const") is not True or not _confirm_required(schema):
@@ -83,7 +83,8 @@ def _confirm_required(schema: dict[str, Any]) -> bool:
     if "confirm" in schema.get("required", []):
         return True
     branches = [schema, *schema.get("allOf", [])]
-    return any("if" in b and "confirm" in b.get("then", {}).get("required", []) for b in branches)
+    return any(isinstance(b, dict) and "if" in b and isinstance(b.get("then"), dict)
+               and "confirm" in b["then"].get("required", []) for b in branches)
 
 
 def build_registry(tools: list[Tool]) -> dict[str, Tool]:
@@ -117,7 +118,10 @@ def validate(tool: Tool, arguments: Any) -> None:
     :raises InvalidArguments: naming every argument path and the rule it broke
     """
     validator = Draft202012Validator(tool.input_schema)
-    errors = sorted(validator.iter_errors(arguments), key=lambda e: [str(p) for p in e.absolute_path])
+    try:
+        errors = sorted(validator.iter_errors(arguments), key=lambda e: [str(p) for p in e.absolute_path])
+    except RecursionError as e:
+        raise InvalidArguments(f"Invalid arguments for {tool.name}: nested too deeply") from e
     if errors:
         lines = []
         for e in errors:
@@ -139,8 +143,9 @@ def call(name: str, arguments: dict[str, Any] | None) -> str:
     validate(tool, args)
     try:
         snippet = tool.render(args)
-    except ValueError as e:
-        # lit() refuses a value it cannot render (an int beyond sys.get_int_max_str_digits(), say)
+    except UnrenderableValue as e:
+        # lit() refuses a value it cannot render (an int beyond sys.get_int_max_str_digits(), say);
+        # any other error is a template bug and propagates as one
         raise InvalidArguments(f"Invalid arguments for {tool.name}: {e}") from e
     return snippet.source()
 

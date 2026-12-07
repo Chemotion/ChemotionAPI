@@ -13,6 +13,10 @@ from typing import Any
 
 EFFECTS = ("read", "write", "destructive")
 
+
+class UnrenderableValue(ValueError):
+    """A user value that :func:`lit` cannot encode: the caller's argument is at fault, not the template."""
+
 _IDENT_PATH = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
@@ -58,17 +62,22 @@ def lit(value: Any) -> str:
 
     :raises ValueError: for any other value, or if the round trip does not reproduce it
     """
-    _check(value)
+    try:
+        _check(value)
+    except RecursionError as e:
+        raise UnrenderableValue("the value is nested too deeply") from e
+    except ValueError as e:
+        raise UnrenderableValue(str(e)) from e
     try:
         text = repr(value)
     except ValueError as e:  # an int with more digits than sys.get_int_max_str_digits() allows
-        raise ValueError(f"cannot render the value: {e}") from e
+        raise UnrenderableValue(f"cannot render the value: {e}") from e
     try:
         back = ast.literal_eval(text)
     except (ValueError, SyntaxError, RecursionError, MemoryError) as e:
-        raise ValueError(f"literal does not round-trip: {e}") from e
+        raise UnrenderableValue(f"literal does not round-trip: {e}") from e
     if not _same(value, back):
-        raise ValueError("literal does not round-trip")
+        raise UnrenderableValue("literal does not round-trip")
     return text
 
 
