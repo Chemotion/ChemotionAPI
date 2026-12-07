@@ -58,7 +58,8 @@ Tool(
   `run_write_operation`: it is `destructive` in the catalog (its worst case) but takes `confirm`
   optionally and passes it to the delegated tool, whose own rule decides (inventory Q12).
 - **`calls`** lists the receivers and methods as `Class.method` of `chemotion_api`, and helper
-  functions of `chemotion_api/mcp/data/<module>.py` as `<module>.function` (e.g. `common.plain`). The tests check each against the
+  functions of `chemotion_api/mcp/data/<module>.py` or of a module of `chemotion_api` itself as
+  `<module>.function` (e.g. `common.plain`, `imports.preview_sample_file`). The tests check each against the
   real signatures on the same commit (M7.2). `calls` may be empty for a tool whose snippet calls
   nothing (`find_operation` returns its data as a literal). A tool with `delegates=True`
   (`run_read_operation`, `run_write_operation`) is checked against the `calls` of the tool it
