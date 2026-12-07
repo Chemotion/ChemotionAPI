@@ -4,6 +4,7 @@ import uuid
 
 from chemotion_api.connection import Connection, request_error
 from chemotion_api.elements.sample import MoleculeManager
+from chemotion_api.elements.registry import registered_element_types
 import os.path
 from chemotion_api.user import User
 
@@ -79,6 +80,9 @@ class ElementManager:
         all_classes = {}
         for x in res.json()['klass']:
             all_classes[x['name']] = x
+        for name in registered_element_types():
+            # Built-in types do not depend on klasses.json: a server may omit them (issue #71).
+            all_classes.setdefault(name, {'name': name, 'label': name, 'is_generic': False})
         all_classes['generic_element'] = {
             'is_generic': True,
             'name': 'generic_element',

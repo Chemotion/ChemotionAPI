@@ -14,8 +14,8 @@ def calculate_equivalent_for_gas_product(sample: Sample, ppm: float, temperature
     :param sample: The gas product sample whose equivalent is computed
     :param ppm: The measured concentration of the gas in parts per million
     :param temperature_in_k: The temperature of the measurement in Kelvin
-    :return: The calculated equivalent, or ``None`` if no feedstock or vessel size is available,
-        or the purity/temperature data is missing
+    :return: The calculated equivalent (the gas yield, at most 1 as in the ELN), or ``None`` if no
+        feedstock or vessel size is available, or the purity/temperature data is missing
     """
     reaction = sample.reaction
 
@@ -24,8 +24,8 @@ def calculate_equivalent_for_gas_product(sample: Sample, ppm: float, temperature
         return None
     f_purity = ref_material.properties['purity']
     try:
-        return ppm * GasCalculations.DEFAULT_TEMPERATURE_IN_KELVIN / (
-                f_purity * temperature_in_k * GasCalculations.PARTS_PER_MILLION_FACTOR)
+        return min(1, ppm * GasCalculations.DEFAULT_TEMPERATURE_IN_KELVIN / (
+                f_purity * temperature_in_k * GasCalculations.PARTS_PER_MILLION_FACTOR))
     except TypeError:
         return None
 
@@ -35,7 +35,10 @@ def get_equivalent(sample: Sample, mol: float, ref_mol: float, ppm: float, tempe
 
     The reference sample always has an equivalent of ``1``. Products are scaled by their
     stoichiometry coefficient (or computed via :func:`calculate_equivalent_for_gas_product` for
-    gaseous products), while starting materials and reactants use the plain molar ratio.
+    gaseous products); their equivalent is the yield as a fraction and, as in the ELN, never
+    exceeds ``1`` (a product heavier than its theoretical maximum counts as 100 %). Starting
+    materials, reactants and solvents use the plain molar ratio (a solvent needs a density or
+    molarity to have an amount in mol).
 
     :param sample: The sample whose equivalent is computed
     :param mol: The amount of substance of ``sample`` in mol
@@ -54,12 +57,12 @@ def get_equivalent(sample: Sample, mol: float, ref_mol: float, ppm: float, tempe
         try:
             stoichiometry_coefficient = (sample.properties['coefficient'] or 1.0) / (
                         sample.reaction.reference_sample.properties['coefficient'] or 1.0)
-            return mol / ref_mol / stoichiometry_coefficient
+            return min(1, mol / ref_mol / stoichiometry_coefficient)
         # TypeError too: a reference sample with no amount yet makes ref_mol None, and `mol / None`
         # raised out of a getter. An equivalent that cannot be computed is None, not a crash.
         except (ZeroDivisionError, TypeError, AttributeError):
             return None
-    elif role in ['starting_materials', 'reactants']:
+    elif role in ['starting_materials', 'reactants', 'solvents']:
         try:
             return mol / ref_mol
         except (ZeroDivisionError, TypeError, AttributeError):

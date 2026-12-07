@@ -11,7 +11,7 @@ import logging
 import re
 from enum import Enum
 from typing import Optional, Literal, cast
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ from datetime import datetime
 
 from chemotion_api.elements.sample import Sample, SampleVariationType, GasPhaseObj
 from chemotion_api.elements.utils.converter import convert_value, TIME_UNITS, TEMPERATURE_UNITS, TON_UNITS
-from chemotion_api.elements.utils import QuantityUnit, GasType, vessel_volume_l
+from chemotion_api.elements.utils import QuantityUnit, GasType, vessel_volume_l, calculate_quantity
 from chemotion_api.elements.schemas.reaction import schema, PURIFICATION_OPTIONS, STATUS_OPTIONS
 from chemotion_api.utils import TypedList, quill_hedging, merge_dicts, PropertyDict, UnitDict
 from chemotion_api.utils.withheld import WITHHELD
@@ -58,6 +58,15 @@ from chemotion_api.models import ReactionPropertiesModel, VesselSizeModel, UnitD
 from chemotion_api.utils.segment_fields import SegmentField, VARIATION_FIELD_TYPES, iter_fields
 from collections.abc import MutableSequence
 from copy import deepcopy
+
+
+def _plain_copy(value):
+    """A deep copy of a property value as plain dicts and lists (property dicts cannot be deep-copied)."""
+    if isinstance(value, Mapping):
+        return {k: _plain_copy(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain_copy(v) for v in value]
+    return copy.deepcopy(value)
 
 
 class MaterialList(TypedList):
@@ -537,6 +546,12 @@ class SampleVariation:
         """
         return self._sample
 
+    @property
+    def values(self) -> dict:
+        """The raw values of the entry in the format of the Chemotion frontend: ``mass``, ``amount``, ``volume``,
+        ``equivalent`` or ``yield`` (each ``{'value', 'unit'}``) and ``aux`` (coefficient, purity, gas type, ...)."""
+        return self._values
+
     def _new_default_quantities(self):
         if self._sample_type in [SampleVariationType.STARTING_MATERIAL, SampleVariationType.REACTANT]:
             return {
@@ -780,6 +795,11 @@ class Variation:
         return self._properties
 
     @property
+    def group(self) -> dict | None:
+        """The replicate group of the row, ``{'group': int, 'subgroup': int}``, or ``None`` if the ELN stored none."""
+        return (self._json_data or {}).get('metadata', {}).get('group')
+
+    @property
     def segments(self) -> VariationSegments:
         """
         Segment values of this variation: ``{segment: {layer: {field: value}}}``.
@@ -805,6 +825,15 @@ class Variation:
     def solvents(self) -> list[SampleVariation]:
         """Volumes of the solvents"""
         return self._materials[SampleVariationType.SOLVENTS]
+
+
+class UnsupportedVariationsFormat(ValueError):
+    """The reaction's variations are stored in a format this client does not read.
+
+    ELN 4.0.x stores one row per variation with an integer ``id`` and the quantities of every material.
+    Newer ELN versions store a list of differences with uuid ids (and convert old rows on save). The client
+    reads and writes the 4.0.x format only, so such a reaction's variations cannot be listed or edited.
+    """
 
 
 class Variations(MutableSequence):
@@ -844,6 +873,11 @@ class Variations(MutableSequence):
         Do not use this method! It is used by the reaction to load the variations.
         """
         for variation in json_data:
+            row_id = variation.get('id') if isinstance(variation, dict) else None
+            if not isinstance(row_id, int) or isinstance(row_id, bool) or 'data' in variation:
+                raise UnsupportedVariationsFormat(
+                    f'The variations of this reaction use the diff-list format of a newer ELN (row id '
+                    f'{row_id!r}); this client reads and writes the format of ELN 4.0.x only, with integer ids.')
             v = Variation()
             v.populate(variation, self._analyses, **self._materials, vessel_size=self._get_vessel_size(),
                        segment_klasses=self._segment_klasses)
@@ -1272,11 +1306,15 @@ class Reaction(AbstractElement):
 
     @reference_sample.setter
     def reference_sample(self, value: Sample | None):
-        id = None if value is None else value.id
+        # By identity: materials not saved yet all have the id None, which made every one of them
+        # the reference.
+        def is_value(mat) -> bool:
+            return value is not None and (mat is value or (value.id is not None and mat.id == value.id))
+
         for mat in [*self.starting_materials, *self.reactants]:
-            mat.set_ref(mat.id == id, False)
+            mat.set_ref(is_value(mat), False)
         for mat in [*self.products, *self.solvents, *self.purification_solvents]:
-            mat.set_ref(mat.id == id, False)
+            mat.set_ref(is_value(mat), False)
         self.update_equivalent()
 
     @property
@@ -1351,6 +1389,120 @@ class Reaction(AbstractElement):
                 mat.update_equivalent()
         finally:
             self._reference_in_pass = None
+
+    def scale_factor(self, target: dict) -> float:
+        """The factor that gives one material a target amount.
+
+        :param target: ``{'material_id': sample id, 'value': number > 0, 'unit': 'g' | 'mol' | 'l'}``.
+            In the unit the material is stored in, the factor is ``value / stored value``; in
+            another unit both amounts are converted to mol with the material's molecular weight,
+            purity, density and molarity first.
+        :return: ``target amount / current amount``
+        :raises ValueError: if the material is not a starting material, reactant or solvent of this
+            reaction, has no amount, or the amounts cannot be compared
+        """
+        material = next((s for role in ('starting_materials', 'reactants', 'solvents', 'purification_solvents')
+                         for s in getattr(self, role) if s.id == target['material_id']), None)
+        if material is None:
+            raise ValueError(f"Sample {target['material_id']} is not a starting material, reactant or solvent "
+                             f"of reaction {self.id}.")
+        value = target['value']
+        if not value or value <= 0:
+            raise ValueError('The target amount must be greater than 0.')
+        stored = material.get_amount()
+        unit = QuantityUnit.from_string(target['unit'])
+        if unit is None or unit in (QuantityUnit.Equivalent, QuantityUnit.Yield):
+            raise ValueError(f"The target unit must be g, mol or l, not {target['unit']!r}.")
+        if not stored['value']:
+            raise ValueError(f'Sample {material.id} has no amount to scale from.')
+        if unit == QuantityUnit.from_string(stored['unit']):
+            return float(value / stored['value'])
+        current = material.mol
+        wanted = calculate_quantity(
+            value, unit, QuantityUnit.Mole, material.molecule.get('molecular_weight'),
+            material.properties['purity'], density=material.properties['density'] or 0,
+            molarity=material.properties['molarity']['value'] or 0)
+        if not current or wanted != wanted:
+            raise ValueError(f'The amount of sample {material.id} cannot be converted to {target["unit"]}: it '
+                             f'needs a molecular weight, and a density or molarity for litres.')
+        return float(wanted / current)
+
+    def scaled_copy(self, collection, factor: float | None = None, target: dict | None = None,
+                    include_products: bool = False) -> Reaction:
+        """Create a new reaction in ``collection`` with every amount multiplied by one factor.
+
+        This is not an ELN feature: the ELN's *copy reaction* only keeps or clears amounts. The rules
+        are: the target amount of every starting material, reactant, solvent and purification
+        solvent is multiplied by the factor in the unit it is stored in (so the equivalents stay),
+        and the reference and coefficients are kept. Starting materials, reactants and solvents are
+        splits of the source's samples, products are copies of its products; their experimental
+        (real) amount is cleared, because a new run has no result, unless ``include_products`` is
+        set: then it is the source's amount times the factor, the expected amount at the source's
+        yield. Name, description, conditions, purification, temperature profile, vessel size and
+        dangerous products are copied. Not copied: variations, analyses, segments, literature,
+        timestamps and status.
+
+        The new reaction is saved. Several requests are made (the source samples are saved for
+        splitting, then the reaction); a failure part-way leaves what was already written.
+
+        :param collection: the :class:`~chemotion_api.collection.Collection` for the new reaction
+        :param factor: the factor, greater than 0 (give this or ``target``)
+        :param target: ``{'material_id', 'value', 'unit'}`` as in :meth:`scale_factor`
+        :param include_products: set the products' real amounts to the scaled source amounts
+        :return: the new, saved reaction
+        :raises ValueError: for a missing, doubled or non-positive factor, an unsaved source, a gas-schema
+            reaction, or a mixture or polymer material (their amounts do not scale linearly)
+        """
+        if (factor is None) == (target is None):
+            raise ValueError('Give either factor or target.')
+        if self.is_new:
+            raise ValueError('The source reaction must be saved first.')
+        if self.gas_schema:
+            raise ValueError('A gas-schema reaction cannot be scaled: vessel size, ppm and catalyst do not '
+                             'scale linearly.')
+        materials = [(role, s) for role in ('starting_materials', 'reactants', 'products', 'solvents',
+                                            'purification_solvents') for s in getattr(self, role)]
+        for _, s in materials:
+            if s.is_mixture or s.json_data.get('_contains_residues'):
+                raise ValueError(f'Sample {s.id} is a mixture or polymer; its amounts cannot be scaled.')
+        if target is not None:
+            factor = self.scale_factor(target)
+        if factor is None or not (factor > 0) or factor == float('inf'):
+            raise ValueError('The factor must be a number greater than 0.')
+
+        new = collection.new_reaction()
+        for key in ('name', 'description', 'conditions', 'purification', 'dangerous_products', 'vessel_size'):
+            value = self.properties.get(key)
+            if value:
+                new.properties[key] = _plain_copy(value)
+        temperature = self.properties.get('temperature')
+        if temperature:
+            new.properties['temperature'] = _plain_copy(temperature)
+        reference = self.reference_sample
+        new_reference = None
+        for role, source in materials:
+            amount = source.get_amount()
+            target_list = getattr(new, role)
+            if role in ('solvents', 'purification_solvents'):
+                child = target_list.append_no_split(source.split())
+            else:
+                target_list.append(source)
+                child = target_list[-1]
+            if role == 'products':
+                real = source.properties['real_amount']
+                if include_products and real['value'] is not None:
+                    child.set_amount(real['value'] * factor, real['unit'])
+                else:
+                    child._properties['real_amount'] = UnitDict(unit=real['unit'], value=None)
+            elif amount['value'] is not None:
+                child.set_amount(amount['value'] * factor, amount['unit'])
+            if source is reference:
+                new_reference = child
+        if new_reference is not None:
+            new.reference_sample = new_reference
+        new.update_equivalent()
+        new.save()
+        return new
 
     def _parse_properties(self) -> dict:
         reaction_elements = {}
