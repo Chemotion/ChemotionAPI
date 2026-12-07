@@ -140,7 +140,7 @@ def test_snippets_read_as_described():
         'before = collections.ids(root)',
         "parent.add_collection('L')",
         'root.save()',
-        'new = collections.created_since(root, before)',
+        "new = collections.created_since(root, before, 'L', parent.id)",
         "result = {'id': new.id, 'path': new.get_path()}"]
     remove = catalog.call('organize', {'action': 'remove', 'collection_id': 5, 'type': 'sample', 'ids': [1, 2],
                                        'confirm': True})
@@ -152,7 +152,7 @@ def test_snippets_read_as_described():
     assert add.splitlines()[0].endswith('organize (write)') and '# Effect' not in add
     assert 'source.assign_elements(destination, *records)' in add and 'source = root' in add
     move = catalog.call('update_collection', {'id': 5, 'move_to': None})
-    assert 'collections.check_not_inside(collection, destination)' in move and 'destination = root' in move
+    assert 'collections.move(collection, destination)' in move and 'destination = root' in move
 
 
 def test_effect_classes_follow_the_contract():
@@ -245,6 +245,37 @@ def test_place_and_check_not_inside():
     data.check_not_inside(a2, root.get_collection('/B'))
 
 
+def test_place_does_not_count_locked_siblings():
+    root = RootCollection(SimpleNamespace())
+    root._id = 1
+    root._set_children([{'id': 5, 'label': 'L', 'is_locked': True}, {'id': 2, 'label': 'A', 'is_locked': False},
+                        {'id': 6, 'label': 'C', 'is_locked': False}])
+    data.place(root.find(id=6)[0], 1)
+    assert [c.label for c in root.children] == ['L', 'C', 'A']
+    data.place(root.find(id=6)[0], 2)
+    assert [c.label for c in root.children] == ['L', 'A', 'C']
+
+
+def test_move_and_get_or_create_child_go_by_object_not_by_path():
+    root = RootCollection(SimpleNamespace())
+    root._id = 1
+    root._set_children([{'id': 2, 'label': 'A', 'children': [{'id': 3, 'label': 'X'}]},
+                        {'id': 6, 'label': 'A', 'children': [{'id': 7, 'label': 'X'}]},
+                        {'id': 8, 'label': 'D'}])
+    second_x = root.find(id=7)[0]
+    data.move(second_x, root.find(id=8)[0])
+    assert [c.id for c in root.find(id=6)[0].children] == []
+    assert [c.id for c in root.find(id=2)[0].children] == [3]
+    assert [c.id for c in root.find(id=8)[0].children] == [7] and second_x.parent is root.find(id=8)[0]
+    with pytest.raises(ValueError, match='into itself'):
+        data.move(root.find(id=8)[0], second_x)
+    root = RootCollection(SimpleNamespace())
+    root._id = 1
+    root._set_children([{'id': 2, 'label': 'A', 'children': [{'id': 3, 'label': 'X'}]},
+                        {'id': 6, 'label': 'A', 'children': [{'id': 7, 'label': 'X'}]}])
+    assert data.get_or_create_child(root, root.find(id=6)[0], 'X').id == 7
+
+
 def test_created_since_finds_the_one_new_collection():
     root = _tree()
     before = data.ids(root)
@@ -255,6 +286,11 @@ def test_created_since_finds_the_one_new_collection():
         data.created_since(root, set())
     with pytest.raises(LookupError, match='found 0'):
         data.created_since(root, {2, 5, 8})
+    # another session's new collection at the same time is told apart by label and parent
+    root._set_children([{'id': 2, 'label': 'A'}, {'id': 8, 'label': 'N'}, {'id': 9, 'label': 'Other'}])
+    assert data.created_since(root, {2}, 'N', root.id).id == 8
+    with pytest.raises(LookupError, match='found 0'):
+        data.created_since(root, {2}, 'N', 4242)
 
 
 # ---- client additions G2, G3, G9
