@@ -1244,6 +1244,9 @@ class AbstractCollection:
         :raises ValueError: if one is unsaved or not a cell line sample.
         :raises PermissionError: if you may not add elements to this collection.
         :raises ConnectionError: if the request fails.
+
+        A failure part-way leaves the earlier splits made; the error names their new ids, so a retry
+        can leave those cell lines out.
         """
         collection_id = self._own_id('cell lines')
         if not cell_lines or any(getattr(c, 'element_type', None) != 'cell_line' or c.id is None
@@ -1252,14 +1255,16 @@ class AbstractCollection:
         session = self.get_root()._session
         created: list[int] = []
         for cell_line in cell_lines:
+            done = (f' (already split: {", ".join(f"{old.id} -> {new}" for old, new in zip(cell_lines, created))})'
+                    if created else '')
             res = session.post('/api/v1/cell_lines/split', data={'id': cell_line.id, 'collection_id': collection_id})
             if res.status_code == 403:
-                raise PermissionError(f'You may not add cell lines to collection "{self.label}".')
+                raise PermissionError(f'You may not add cell lines to collection "{self.label}".{done}')
             if res.status_code not in (200, 201):
-                raise request_error(res, f'splitting cell line {cell_line.id}')
+                raise request_error(res, f'splitting cell line {cell_line.id}{done}')
             new_id = (res.json() or {}).get('id')
             if new_id is None:
-                raise ConnectionError(f'Splitting cell line {cell_line.id} gave no new record: {res.text}')
+                raise ConnectionError(f'Splitting cell line {cell_line.id} gave no new record{done}: {res.text}')
             created.append(new_id)
         return typing.cast(list[CellLine], self._load_found('cell_line', created))
 

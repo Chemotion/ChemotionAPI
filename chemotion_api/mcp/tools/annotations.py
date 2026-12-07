@@ -136,7 +136,8 @@ TOOLS = [
             "`references` are all of its citations `{id, link_id, title, doi, url, litype}`. With a DOI the "
             "BibTeX is fetched through the ELN from doi.org. Writes the citations one element after the other: "
             "a failure part-way leaves the elements already done cited. The ELN reuses an existing literature "
-            "record with the same DOI or URL."),
+            "record with the same DOI or URL. A cell line's citation is filed on its cell line material, so it "
+            "shows on every cell line sample of that material."),
         input_schema={
             "type": "object",
             "properties": {
@@ -165,7 +166,8 @@ TOOLS = [
             "Change one comment, citation or private note per call. `target` picks the kind: comment (action "
             "update with `text`, resolve, or delete; `item_id` is the comment id; only the author can update or "
             "delete, and a resolved comment cannot be updated), citation (action set_type with `litype`, or "
-            "delete; `item_id` is the `link_id` of the citation) or private_note (action update with `text`, "
+            "delete; `item_id` is the `link_id` of the citation; on a cell line this changes the citation of its "
+            "cell line material, for every sample of it) or private_note (action update with `text`, "
             "which creates or replaces your note, or delete; no `item_id`; samples, reactions, wellplates, "
             "screens and research plans only). `result` is the changed item (a deletion: what was deleted). "
             "Delete is destructive and needs `confirm: true`."),

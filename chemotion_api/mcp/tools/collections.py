@@ -48,11 +48,11 @@ def render_create_collection(args: dict[str, Any]) -> Snippet:
     s.assign("root", "instance.get_root_collection()")
     s.assign("parent", _parent_lookup(args.get("parent")))
     if args.get("allow_existing"):
-        s.assign("new", f"parent.get_or_create_collection({lit(args['label'])})")
+        s.assign("new", f"collections.get_or_create_child(root, parent, {lit(args['label'])})")
     else:
         s.assign("before", "collections.ids(root)")
         s.add(f"parent.add_collection({lit(args['label'])})", "root.save()")
-        s.assign("new", "collections.created_since(root, before)")
+        s.assign("new", f"collections.created_since(root, before, {lit(args['label'])}, parent.id)")
     s.assign("result", "{'id': new.id, 'path': new.get_path()}")
     return s
 
@@ -72,8 +72,7 @@ def render_update_collection(args: dict[str, Any]) -> Snippet:
         else:
             which = f"id={lit(dest['id'])}" if "id" in dest else f"path={lit(dest['path'])}"
             s.assign("destination", f"collections.find_own(root, {which}, editable=True)")
-        s.add("collections.check_not_inside(collection, destination)",
-              "collection.move(destination.get_path() or '/')", "root.save()")
+        s.add("collections.move(collection, destination)", "root.save()")
     elif "position" in args:
         s.add(f"collections.place(collection, {lit(args['position'])})", "root.save()")
     else:
@@ -240,7 +239,7 @@ TOOLS = [
         effect="write", work_package=WORK_PACKAGE,
         calls=("collections.find_own", "collections.ids", "collections.created_since", "RootCollection.save",
                "Collection.add_collection",
-               "AbstractCollection.get_or_create_collection", "Instance.get_root_collection",
+               "collections.get_or_create_child", "Instance.get_root_collection",
                "AbstractCollection.get_path"),
         render=render_create_collection,
     ),
@@ -271,9 +270,9 @@ TOOLS = [
                       {"required": ["metadata"]}],
         },
         effect="write", work_package=WORK_PACKAGE,
-        calls=("Instance.get_root_collection", "collections.find_own", "collections.check_not_inside", "collections.place",
+        calls=("Instance.get_root_collection", "collections.find_own", "collections.move", "collections.place",
                "collections.collection_row", "AbstractCollection.get_root", "RootCollection.save",
-               "AbstractCollection.get_path", "Collection.move", "Collection.save_metadata",
+               "Collection.save_metadata",
                "Instance.get_collection_by_id"),
         render=render_update_collection,
     ),
