@@ -16,7 +16,7 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 |---|---|---|---|
 | M0 Decisions, coverage inventory and snippet contract | `mcp/coverage-contract` | Done | Pending |
 | M1 Local Python server and safe source rendering | `mcp/stdio-server` | Done | Pending |
-| M2 Collections, records, search and annotations | `mcp/collections-and-records` | Planned | Pending |
+| M2 Collections, records, search and annotations | `mcp/collections-and-records` | Done | Pending |
 | M3 Samples, reactions and experiment records | `mcp/experiment-records` | Planned | Pending |
 | M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Planned | Pending |
 | M5 LabIMotion and account | `mcp/labimotion-and-account` | Planned | Pending |
@@ -77,10 +77,12 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 
 ### Work packages
 
-- M2.1 Implement `list_collections`, `get_collection`, `get_collection_graph`, `create_collection`, `update_collection`, `check_selection_rights`, `add_elements_to_collection`, and `organize`. Cover documented tree traversal, shared collections, sharing permissions, ownership, collection metadata, and deletion.
-- M2.2 Implement `list_elements`, `get_elements`, `create_elements`, `update_records`, and `split_elements`. Cover documented element types, lazy loading, pagination, and element lifecycle methods.
-- M2.3 Implement `search_elements`, `search_text`, `search_advanced`, `search_structure`, and `find_similar_reactions`. Cover search builders, lookup by label and ID, collection filters, and result limits.
-- M2.4 Implement `add_comment`, `add_literature`, `edit_notes`, and `list_labels`. Cover comments, private notes, literature, and applied labels. Version history and revert have no minimum tool and belong to M8.
+- M2.1 Implement `list_collections`, `get_collection`, `get_collection_graph`, `create_collection`, `update_collection`, `check_selection_rights`, `add_elements_to_collection`, and `organize`. Cover documented tree traversal, shared collections, sharing permissions, ownership, collection metadata, and deletion. (done)
+- M2.2 Implement `list_elements`, `get_elements`, `create_elements`, `update_records`, and `split_elements`. Cover documented element types, lazy loading, pagination, and element lifecycle methods. (done)
+- M2.3 Implement `search_elements`, `search_text`, `search_advanced`, `search_structure`, and `find_similar_reactions`. Cover search builders, lookup by label and ID, collection filters, and result limits. (done)
+- M2.4 Implement `add_comment`, `add_literature`, `edit_notes`, and `list_labels`. Cover comments, private notes, literature, and applied labels. Version history and revert have no minimum tool and belong to M8. (done)
+
+Notes from the implementation: generic elements are addressed as `type: "generic"` plus their klass name; `add_elements_to_collection` and `organize` take an optional source collection (default: All); `search_elements` uses the ELN's word index (approximate, includes associated records), and `search_text` runs one advanced search per text field; `get_collection_graph` needs the ELN's explorer feature (not on the 4.0.2 test stack, so it is tested offline only); `add_literature` by DOI needs outbound access from the ELN.
 
 **Acceptance criteria**
 - Each tool's snippet runs against the test stack with the documented result or effect; destructive tools refuse a call without `confirm: true`.

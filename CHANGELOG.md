@@ -14,6 +14,19 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
   (`chemotion_api.mcp.catalog`) validates arguments against closed JSON schemas.
 - First tool: `get_reaction`.
 
+### MCP server (M2): collections, records, search and annotations
+
+- Tools `list_collections`, `get_collection`, `get_collection_graph`, `create_collection`,
+  `update_collection`, `check_selection_rights`, `add_elements_to_collection`, `organize`,
+  `list_elements`, `get_elements`, `create_elements`, `update_records`, `split_elements`,
+  `search_elements`, `search_text`, `search_advanced`, `search_structure`,
+  `find_similar_reactions`, `add_comment`, `add_literature`, `edit_notes`, `list_labels`.
+- Client: `Collection.graph()` (the sample explorer graph), `Collection.check_selection_rights()`,
+  `Collection.split_cell_lines()`, `Instance.search_elements()` and `Instance.find_by_code()`,
+  `Instance.search_advanced()` for eight element types, `find_reactions_by_structure()` with a
+  role filter; comments and literature on device descriptions, macromolecule samples and cell
+  lines.
+
 ## 403.0.1-rc.1 — `chemotion/main` rebuilt on the 401.1.2 line
 
 `chemotion/main`, the line for unreleased ELN `main`, now carries everything on `main` up to
