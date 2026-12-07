@@ -573,9 +573,14 @@ class Admin(Person):
         json_contnet['type'] = json_contnet.get('type', 'admin')
         return super().populate(json_contnet)
 
-    def fetchUsers(self):
-        user_url = f'/api/v1/admin_user/listUsers/all.json'
-        res = self._session.get(user_url)
+    def fetchUsers(self) -> list[User]:
+        """Load every account (``GET /api/v1/admin/users``) into :attr:`users`, :attr:`admins`,
+        :attr:`devices` and :attr:`groups` by type, and return them all.
+
+        Earlier releases called ``/api/v1/admin_user/listUsers/all.json``, a route ELN 4.0.x does not
+        have (404).
+        """
+        res = self._session.get('/api/v1/admin/users')
         if res.status_code == 401:
             raise PermissionError('Not allowed to fetch user (Login first)')
         elif res.status_code != 200:
@@ -585,8 +590,10 @@ class Admin(Person):
         self.devices: list[Device] = []
         self.groups: list[Group] = []
         self.admins: list[Admin] = []
+        everyone: list[User] = []
         for u_data in res.json()['users']:
             user = self.factor_user(self._session, u_data)
+            everyone.append(user)
             if user.is_admin():
                 self.admins.append(user)
             elif user.is_device():
@@ -595,6 +602,7 @@ class Admin(Person):
                 self.groups.append(user)
             else:
                 self.users.append(user)
+        return everyone
 
     def create_device(self, name: str, name_abbreviation: str, email: str | None = None,
                       serial_number: str | None = None) -> Device:
@@ -656,11 +664,26 @@ class Admin(Person):
         }
         url = "/api/v1/admin/users/"
         res = self._session.post(url, data=data)
+        if res.status_code == 401:
+            raise PermissionError('Only admins can create accounts.')
         if res.status_code != 201:
             raise ConnectionError(f'{res.status_code} -> {res.text}')
-
-        return [x for x in self.find_user_by_name(self._session, f"{first_name} {last_name}") if
-                x.name_abbreviation == name_abbreviation][0]
+        # A rejected account comes back 201 as well, with an `error` body.
+        try:
+            body = res.json() if res.content else {}
+        except ValueError:
+            body = {}
+        if isinstance(body, dict) and 'error' in body:
+            raise ConnectionError(f'{res.status_code} -> {res.text}')
+        # The ELN answers without the account. Find its id by name, pick it by the (unique) abbreviation
+        # and load the full record, which has the email the name search leaves out.
+        match = [u for u in self.find_users(f'{first_name} {last_name}', types=('Person',), limit=100)
+                 if u.get('initials') == name_abbreviation]
+        if len(match) != 1:
+            raise ConnectionError(f'The ELN created {name_abbreviation}, but it cannot be found.')
+        loaded = self._session.get(f'/api/v1/admin/users/{match[0]["id"]}')
+        self._admin_check(loaded, f'loading the new account {name_abbreviation}')
+        return Person(self._session).populate(loaded.json().get('user', loaded.json()))
 
     def _create_group_device(self, first_name: str, last_name: str, name_abbreviation: str, rootType: str):
         url = '/api/v1/admin/group_device/create'

@@ -5,6 +5,15 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 
 ## Unreleased
 
+### Fixed
+
+- `Admin.fetchUsers()` called `/api/v1/admin_user/listUsers/all.json`, which ELN 4.0.x answers
+  with 404. It now reads `GET /api/v1/admin/users` and also returns the accounts it sorted into
+  `users`, `admins`, `devices` and `groups` (ELN 4.0.2 lists every kind of account there).
+- `Admin.create_person()` returned the record of the name search: no email, and the full name as
+  the first name. It now loads the new account by id. A rejected account (the ELN answers `201`
+  with an `error`) raises `ConnectionError`.
+
 ### MCP server (M1)
 
 - `chemotion_api mcp` starts a stdio MCP server (optional extra `chemotion-api[mcp]`, MCP Python SDK
