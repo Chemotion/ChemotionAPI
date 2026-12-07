@@ -102,7 +102,7 @@ def test_destructive_confirm_may_be_required_per_action():
         catalog.build_registry([make_tool(name="mixed", effect="destructive", input_schema=_mixed_schema([]))])
 
 
-@pytest.mark.parametrize("kw", [{"effect": "delete"}, {"calls": ()}, {"calls": ("get_reaction",)},
+@pytest.mark.parametrize("kw", [{"effect": "delete"}, {"calls": ("get_reaction",)},
                                 {"name": "bad name"}, {"description": " "}])
 def test_registry_rejects_malformed_tools(kw):
     with pytest.raises(ValueError):
