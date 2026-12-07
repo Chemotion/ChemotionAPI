@@ -123,14 +123,52 @@ def check_not_inside(collection: Collection, destination: AbstractCollection) ->
         node = node.parent
 
 
+def move(collection: Collection, destination: AbstractCollection) -> None:
+    """Move a collection into ``destination``; nothing is sent until the tree is saved.
+
+    Works on the objects, not on paths: siblings can share a label, and a path names the first of them.
+
+    :raises ValueError: for a move into itself or one of its sub-collections, or a collection without parent.
+    """
+    check_not_inside(collection, destination)
+    parent = collection.parent
+    if parent is None:
+        raise ValueError('This collection has no parent to move it from.')
+    root = destination.get_root()
+    parent.children.remove(collection)
+    destination.children.append(collection)
+    root._update_relations()
+
+
+def get_or_create_child(root: RootCollection, parent: AbstractCollection, label: str) -> AbstractCollection:
+    """The child of ``parent`` labelled ``label``; created and the tree saved if there is none.
+
+    Looks among the children of the ``parent`` object, not by path: siblings can share a label, and a
+    path names the first of them.
+    """
+    found = next((c for c in parent.children if c.label == label), None)
+    if found is not None:
+        return found
+    before = ids(root)
+    parent_id = parent.id
+    parent.add_collection(label)
+    root.save()
+    return created_since(root, before, label, parent_id)
+
+
 def place(collection: Collection, position: int) -> None:
-    """Move a collection to ``position`` (from 1) among its siblings; nothing is sent until the tree is saved."""
+    """Move a collection to ``position`` (from 1) among its siblings; nothing is sent until the tree is saved.
+
+    Locked siblings ('chemotion-repository.net', ...) are not counted: saving the tree leaves them out.
+    """
     parent = collection.parent
     if parent is None:
         raise ValueError('This collection has no parent to place it in.')
     siblings = parent.children  # the live list
     siblings.remove(collection)
-    siblings.insert(max(0, min(position - 1, len(siblings))), collection)
+    movable = [c for c in siblings if not getattr(c, 'is_locked', False)]
+    index = max(0, min(position - 1, len(movable)))
+    siblings.insert(siblings.index(movable[index]) if index < len(movable) else len(siblings), collection)
 
 
 def ids(root: RootCollection) -> set[int]:
@@ -138,15 +176,20 @@ def ids(root: RootCollection) -> set[int]:
     return {c.id for c in root.walk()}
 
 
-def created_since(root: RootCollection, before: set[int]) -> AbstractCollection:
+def created_since(root: RootCollection, before: set[int], label: str | None = None,
+                  parent_id: int | None = None) -> AbstractCollection:
     """The one collection that is in the saved tree but not in ``before`` (see :func:`ids`).
 
     The object ``add_collection`` returned keeps a provisional id after the tree was saved, so the
-    new collection is found by what changed.
+    new collection is found by what changed. ``label`` and ``parent_id`` narrow the search to the
+    collection just added, so one that another session created at the same time is not mistaken
+    for it.
 
     :raises LookupError: if there is not exactly one new collection.
     """
-    new = [c for c in root.walk() if c.id not in before]
+    new = [c for c in root.walk() if c.id not in before
+           and (label is None or c.label == label)
+           and (parent_id is None or getattr(c.parent, 'id', None) == parent_id)]
     if len(new) != 1:
         raise LookupError(f'Expected one new collection after saving, found {len(new)}.')
     return new[0]

@@ -449,6 +449,16 @@ def test_find_reactions_by_structure_filters_by_role(monkeypatch, role, expected
     assert body['selection']['search_type'] == 'sub' and body['per_page'] == 50
 
 
+def test_find_reactions_by_structure_uses_every_matching_sample_id(monkeypatch):
+    # The page holds samples 1 and 2 only; material 32 (reactant of 22) matches on a later page, which
+    # only the block's full `ids` list shows. Its molecule 99 is in no returned sample.
+    answer = {'samples': dict(STRUCTURE_ANSWER['samples'], ids=[1, 2, 31, 32, 33]),
+              'reactions': STRUCTURE_ANSWER['reactions']}
+    monkeypatch.setitem(globals(), 'STRUCTURE_ANSWER', answer)
+    found = find_reactions_by_structure(_searcher(monkeypatch), 'c1ccccc1', role='reactant')
+    assert {r.id: r.matched_roles for r in found} == {22: ['reactant']}
+
+
 def test_find_reactions_by_structure_options(monkeypatch):
     searcher = _searcher(monkeypatch)
     find_reactions_by_structure(searcher, 'C', mode='similar', threshold=0.9, collection_id=4, limit=5)

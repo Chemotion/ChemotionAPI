@@ -152,8 +152,15 @@ Sample listings omit samples that are only reactants or solvents of a reaction (
 .gas_type / .set_gas_type(GasType) / .allowed_gas_types()   # gas-phase reactions only
 .split() / .copy()                     # save self, return unsaved new Sample
 .toggle_decoupled()
-.load_image() -> Response              # SVG of the structure in .content
+.load_image() -> Response              # SVG of the structure in .content (the sample's own image, else its molecule's)
+.max_amount                            # product only: theoretical maximum mass in g (n(ref) * coefficient ratio * MW / purity)
+.calculate_turnover_number() / .calculate_turnover_frequency()   # gas product: TON, TOF (per hour); None if not computable
 ```
+
+Equivalents follow the ELN: a product's `equivalent` is its yield as a fraction, **at most 1** (a product heavier than
+its maximum counts as 100 %), and a solvent with a density or molarity has an equivalent n(solvent)/n(reference).
+The built-in element types (sample, reaction, ...) are always known to `instance.all_element_classes`, also when the
+server's `klasses.json` omits them (ELN 4.0.2, issue #71).
 
 Property keys (`sample.properties[...]`):
 
@@ -189,6 +196,12 @@ Property keys (`sample.properties[...]`):
 .get_feedstock() / .get_catalyst()
 .update_equivalent() / .update_amount()
 .load_image() -> Response
+.scale_factor({'material_id', 'value', 'unit'}) -> float   # factor that gives a material that amount
+.scaled_copy(collection, factor=None, target=None, include_products=False) -> Reaction
+        # new saved reaction, every starting material/reactant/solvent amount * factor in its own unit (equivalents
+        # stay): splits of the source samples; products are copies with the real amount cleared (include_products:
+        # source amount * factor). Gas-schema reactions, mixtures and polymers raise ValueError. Several requests;
+        # not copied: variations, analyses, segments, status, timestamps. Not an ELN feature.
 
 MaterialList (list of Sample)
   .append(sample)          # starting_materials/reactants: split; products: copy; solvents: as is
@@ -238,6 +251,16 @@ SampleVariation
   .get_amount() (mol) / .get_mass() (g) / .get_volume() (l) / .get_equivalent_or_yield() (fraction)
 ```
 
+`chemotion_api.variations` (ELN 4.0.x format; integer row ids): `design_runs(reaction, factors, design='full_factorial'
+| 'one_factor_at_a_time', max_runs=200)` (factors: temperature, duration, notes, equivalent/quantity with `sample_id`),
+`add_runs(reaction, runs) -> ids`, `edit_rows(reaction, edits)` (`action` set/delete), `row_numbers(reaction, variation)`,
+`analyze(reaction, product_id=None)` (per-row yield recomputed with the row's reference, coefficient ratio and a cap at
+100 %; summary best/worst/mean/median/range/std/replicate groups) and `series_table(reactions)` (one reaction: its rows;
+several: one row each). None of them saves; call `reaction.save()` after `add_runs`/`edit_rows`. A reaction whose
+variations use the uuid diff-list format of newer ELN versions raises `UnsupportedVariationsFormat` (a `ValueError`,
+in `chemotion_api.elements.reaction`) when `.variations` is read. `Variation.group` -> `{'group', 'subgroup'}`;
+`SampleVariation.values` -> the raw frontend values.
+
 Variation segment values: select = option key or label; system-defined = {'value', 'unit'} or a number in
 the default unit (a field without default unit cannot get a value); every variation gets the same segments.
 
@@ -254,12 +277,29 @@ RichText.add_text(text, bold=None, underline=None, italic=None, list=None ('bull
 Table.add_columns(*labels) -> list[col_id]    # ids are letters 'a'..'z'
 Table.add_row(*values, **{col_id: value}) -> Table
 Table.set_entry(row, col_id, value) / .get_column(col_id) / .column_id_by_label(label) / len(table)
+Table.remove_row(row) / .remove_column(col_id)
+
+.add_sample(sample, at_idx=None) / .add_reaction(reaction, at_idx=None) -> entry   # link a saved record
+.set_richtext(idx, text) -> RichText      # replace the text (formatting dropped)
+.remove_entry(idx) -> entry / .move_entry(from_idx, to_idx) -> entry
 ```
+The plan's name is `plan.name` (not in `properties`).
 
 ## 9. Wellplate
 
 `wp.wells` is a list of 12 columns (0-11), each a mapping 'A'-'H' -> Sample | None; assigning a sample stores
 a split. `wp.properties`: name, description. `wp.save()` saves and reloads.
+
+```
+.readout_titles (get/set list[str])   # setting resizes every well's readouts (new ones {'value': '', 'unit': ''})
+.well(x, row) -> Well                 # x 0-based column, row 'A'...; .sample .label .additive .color_code .readouts
+                                      # (list of {'value', 'unit'}, one per title), .position ('A1'), .is_empty()
+.move_well((x, row), (x, row))        # exchanges the samples of two OCCUPIED wells, no split
+```
+The ELN cannot empty a well by an update: a well sent without a sample keeps its sample, so moving a sample to an
+empty well would leave it in both wells (`move_well` refuses). `wells[x][row] = None` removes the sample from the plate,
+and the ELN deletes samples that are in no well afterwards. A spreadsheet import (`import_spreadsheet`) replaces the
+readouts of all wells and the readout titles (and sets sample molarities); it does not place samples.
 
 ## 10. Generic elements
 
