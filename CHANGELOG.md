@@ -58,6 +58,16 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
   file with the ELN importer's row rules; writes nothing.
 - `Instance.check_entries()` and `Instance.summarize_work()` (`chemotion_api.notebook`);
   `ElementSet.load_elements(filter_created_at=)`.
+### MCP server (M5): LabIMotion and account
+
+- Tools `list_element_klasses`, `get_account`, `update_account_settings`, `edit_affiliations`,
+  `edit_group`, `list_notifications`, `update_notifications`, `list_text_templates`,
+  `edit_text_template`.
+- `User.add_affiliation()`, `update_affiliation()`, `delete_affiliation()`.
+- `Instance.notifications()`, `notification_channels()`, `acknowledge_notifications()`,
+  `set_channel_subscription()`. ELN 4.0.2 answers `GET /messages/channels_user` with an error;
+  the client then lists the channels without the subscription state (`subscribed: None`).
+- Fixed: `Group.users` and `Group.admins` were dropped when a group was loaded.
 
 ## 403.0.1-rc.1 — `chemotion/main` rebuilt on the 401.1.2 line
 

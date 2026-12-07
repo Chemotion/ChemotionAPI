@@ -41,6 +41,7 @@ from chemotion_api import account, chemicals, compute, notebook, reports, scifin
 from chemotion_api import sample_tasks as _sample_tasks
 from chemotion_api.sample_tasks import SampleTask
 from chemotion_api import profile as user_profile
+from chemotion_api import notifications as _notifications
 from chemotion_api.text_templates import TextTemplates
 from chemotion_api.spectra import Spectra
 from chemotion_api.schema_manager import SUPPORTED_ELN_MAJOR, UnsupportedServerVersion
@@ -787,6 +788,25 @@ class Instance:
     def set_reaction_short_label(self, prefix: str, count: int) -> None:
         """Set the prefix and counter of your reaction short labels."""
         account.set_reaction_label(self._con, prefix, count)
+
+    def notifications(self, is_ack: int = 0) -> list[dict]:
+        """Your notifications, newest first. ``is_ack`` is 0 (unread), 1 (read), 2 (archived) or 9 (all).
+        Listing makes the ELN mark its silent notifications as read. See
+        :func:`chemotion_api.notifications.list_messages`."""
+        return _notifications.list_messages(self._con, is_ack)
+
+    def notification_channels(self) -> list[dict]:
+        """The channels you can subscribe to: ``{'id', 'subject', 'msg_template', 'subscribed'}``
+        (``subscribed`` is ``None`` where the ELN cannot tell, as in 4.0.2)."""
+        return _notifications.channels(self._con)
+
+    def acknowledge_notifications(self, ids, archive: bool = False) -> list[dict]:
+        """Mark notifications (their ``id``) as read, or archive them with ``archive=True``."""
+        return _notifications.acknowledge(self._con, ids, archive)
+
+    def set_channel_subscription(self, channel_id: int, subscribe: bool) -> dict:
+        """Subscribe to a notification channel, or leave it. :return: ``{'channel_id', 'subscribed'}``."""
+        return _notifications.set_subscription(self._con, channel_id, subscribe)
 
     def instruments(self, kind: str = 'all') -> list[str]:
         """The instrument names used in your analyses, as the analysis editor suggests them
