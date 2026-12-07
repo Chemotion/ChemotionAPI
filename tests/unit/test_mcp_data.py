@@ -38,3 +38,9 @@ def test_plain_uses_pydantic_dump():
         when: datetime.datetime
 
     assert common.plain(M(when=datetime.datetime(2026, 1, 2, 3, 4))) == {"when": "2026-01-02T03:04:00"}
+
+
+def test_plain_keeps_clashing_keys_and_drops_non_finite_floats():
+    assert common.plain({1: "a", "1": "b"}) == {"1": "a", "'1'": "b"}
+    assert common.plain([float("nan"), float("inf"), 1.5]) == [None, None, 1.5]
+    json.dumps(common.plain({"x": float("-inf")}), allow_nan=False)

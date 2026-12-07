@@ -16,7 +16,7 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 |---|---|---|---|
 | M0 Decisions, coverage inventory and snippet contract | `mcp/coverage-contract` | Done | Pending |
 | M1 Local Python server and safe source rendering | `mcp/stdio-server` | Done | Pending |
-| M2 Collections, records, search and annotations | `mcp/collections-and-records` | Planned | Pending |
+| M2 Collections, records, search and annotations | `mcp/collections-and-records` | Done | Pending |
 | M3 Samples, reactions and experiment records | `mcp/experiment-records` | Planned | Pending |
 | M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Planned | Pending |
 | M5 LabIMotion and account | `mcp/labimotion-and-account` | Planned | Pending |
@@ -41,12 +41,12 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 - M0.2 Language: Python, inside the package (decided). The server ships in the wheel, needs no second toolchain, and its tests check each generated call against the real signatures of the client on the same commit. Decide the package layout (for example `chemotion_api/mcp/`) and keep the MCP SDK an optional dependency, so the client's own install does not grow. (done)
 - M0.3 Build a coverage inventory with the tool name, skill reference, Python receiver and method, input schema, expected output or effect, and owning work package. Record aliases and case-sensitive names explicitly. Mark each documented method as minimum (M1–M6) or extended (M8), and connection and login methods as caller setup. (done)
 - M0.4 Name the supported ELN versions and client lines. The server is versioned with the client (same wheel); decide whether a snippet checks `chemotion_api.__version__` when it runs in a different environment from the server's. A tool that a line's client cannot serve is left out of that line's server. (done)
-- M0.5 Verify the 71 descriptions against the Python API. Record gaps in behavior such as report jobs, and what `preview_import` shows now that no import tool follows it. Specify the Python client additions needed, including their input and output contracts, and assign them to the work package that will generate the call. The client has nothing yet for `check_entries`, `summarize_work` or `list_table_layouts`. For computed results (`calculate_stoichiometry`, `scale_reaction`, `analyze_screen`, `reaction_series_table`), record reference values taken from the ELN, so that a drift from the ELN's formulas shows up in tests. (done)
+- M0.5 Verify the 71 descriptions against the Python API. Record gaps in behavior such as report jobs, and what `preview_import` shows now that no import tool follows it. Specify the Python client additions needed, including their input and output contracts, and assign them to the work package that will generate the call. The client has nothing yet for `check_entries` or `summarize_work` (`list_table_layouts` turned out to be served by `Instance.research_plan_table_schemas`, see the inventory). For computed results (`calculate_stoichiometry`, `scale_reaction`, `analyze_screen`, `reaction_series_table`), record reference values taken from the ELN, so that a drift from the ELN's formulas shows up in tests. (done)
 - M0.6 Define the snippet convention (done: [`docs/mcp/contract.md`](docs/mcp/contract.md)):
-  - `instance` is the supplied binding, and `result` holds the value of an operation that produces one. A snippet uses other names only for local helpers, such as loop variables. A second value (a sample and its reaction, for example) goes into `result` as a tuple or dict.
+  - `instance` is the supplied binding, and `result` holds the value of an operation that produces one. A snippet uses other names only for local helpers, such as loop variables. A second value (a sample and its reaction, for example) goes into `result` as a dict with named keys.
   - Saves, deletes, transfers and other immediate effects are explicit calls.
   - Images and files are written to a path the caller gives, or returned as bytes in `result`; each such tool states which.
-  - Destructive tools (deletes, removals, transfers, admin changes) take a required `confirm: true` input, and the snippet repeats the effect in a comment above the call.
+  - Destructive tools (deletes, removals, transfers, admin changes) take a `confirm: true` input, required for each destructive action (the contract gives the rule for mixed tools), and the snippet repeats the effect in a comment above the call.
   - Tool descriptions document return values and effects.
 
 **Acceptance criteria**
@@ -77,10 +77,12 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 
 ### Work packages
 
-- M2.1 Implement `list_collections`, `get_collection`, `get_collection_graph`, `create_collection`, `update_collection`, `check_selection_rights`, `add_elements_to_collection`, and `organize`. Cover documented tree traversal, shared collections, sharing permissions, ownership, collection metadata, and deletion.
-- M2.2 Implement `list_elements`, `get_elements`, `create_elements`, `update_records`, and `split_elements`. Cover documented element types, lazy loading, pagination, and element lifecycle methods.
-- M2.3 Implement `search_elements`, `search_text`, `search_advanced`, `search_structure`, and `find_similar_reactions`. Cover search builders, lookup by label and ID, collection filters, and result limits.
-- M2.4 Implement `add_comment`, `add_literature`, `edit_notes`, and `list_labels`. Cover comments, private notes, literature, and applied labels. Version history and revert have no minimum tool and belong to M8.
+- M2.1 Implement `list_collections`, `get_collection`, `get_collection_graph`, `create_collection`, `update_collection`, `check_selection_rights`, `add_elements_to_collection`, and `organize`. Cover documented tree traversal, shared collections, sharing permissions, ownership, collection metadata, and deletion. (done)
+- M2.2 Implement `list_elements`, `get_elements`, `create_elements`, `update_records`, and `split_elements`. Cover documented element types, lazy loading, pagination, and element lifecycle methods. (done)
+- M2.3 Implement `search_elements`, `search_text`, `search_advanced`, `search_structure`, and `find_similar_reactions`. Cover search builders, lookup by label and ID, collection filters, and result limits. (done)
+- M2.4 Implement `add_comment`, `add_literature`, `edit_notes`, and `list_labels`. Cover comments, private notes, literature, and applied labels. Version history and revert have no minimum tool and belong to M8. (done)
+
+Notes from the implementation: generic elements are addressed as `type: "generic"` plus their klass name; `add_elements_to_collection` and `organize` take an optional source collection (default: All); `search_elements` uses the ELN's word index (approximate, includes associated records), and `search_text` runs one advanced search per text field; `get_collection_graph` needs the ELN's explorer feature (not on the 4.0.2 test stack, so it is tested offline only); `add_literature` by DOI needs outbound access from the ELN.
 
 **Acceptance criteria**
 - Each tool's snippet runs against the test stack with the documented result or effect; destructive tools refuse a call without `confirm: true`.

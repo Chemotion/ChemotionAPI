@@ -8,10 +8,15 @@ from __future__ import annotations
 from typing import Any
 
 from chemotion_api.connection import Connection, request_error
-from chemotion_api.elements.comments import COMMENTABLE_TYPES
 
-#: Element types that take private notes: the same five as comments (``private_note_api.rb``).
-NOTEABLE_TYPES = COMMENTABLE_TYPES
+#: Element types that take private notes (``private_note_api.rb``): five, fewer than comments take.
+NOTEABLE_TYPES = {
+    'sample': 'Sample',
+    'reaction': 'Reaction',
+    'wellplate': 'Wellplate',
+    'screen': 'Screen',
+    'research_plan': 'ResearchPlan',
+}
 
 
 def noteable_type(element_type: str) -> str:

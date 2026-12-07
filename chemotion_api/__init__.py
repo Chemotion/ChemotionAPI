@@ -24,9 +24,11 @@ from chemotion_api.converter import ProfileManager
 from chemotion_api.element_manager import ElementManager
 from chemotion_api.inbox import Inbox
 from chemotion_api.labImotion import GenericManager
+from chemotion_api.search.advanced import AdvancedSearcher
+from chemotion_api.search.all import search_elements as _search_elements, find_by_code as _find_by_code
 from chemotion_api.search.reaction import ReactionSearcher
 from chemotion_api.search.sample import SampleSearcher
-from chemotion_api.search.structure import StructureSearcher
+from chemotion_api.search.structure import StructureSearcher, StructureSearchResult, find_reactions_by_structure as _find_reactions
 from chemotion_api.user import User, Admin, Person, Device, Group, DeviceManager, Affiliation, UserLabel
 from urllib.parse import quote, urlparse
 from chemotion_api.elements import ElementSet, Wellplate, Sample, Reaction, GenericElement, ResearchPlan, Screen, \
@@ -546,6 +548,76 @@ class Instance:
         :return: StructureSearcher
         """
         return StructureSearcher(self._con, self.element_manager, self.get_root_collection().id)
+
+    def search_advanced(self, element_type: str) -> AdvancedSearcher:
+        """
+        Returns an :class:`~chemotion_api.search.advanced.AdvancedSearcher`, the advanced search of the UI for
+        wellplates, screens, research plans, device descriptions, SBMM samples and cell lines. Same
+        usage as :meth:`search_sample`; the fields are listed by ``searcher.fields``.
+
+        >>> from chemotion_api.search.utils import EnumMatch, EnumConnector
+        >>> (instance.search_advanced('screen')
+        ...  .add_search_condition(EnumMatch.LIKE, EnumConnector.AND, conditions='RT').find_max(5).request())
+
+        :param element_type: ``'wellplate'``, ``'screen'``, ``'research_plan'``, ``'device_description'``,
+            ``'sequence_based_macromolecule_sample'`` or ``'cell_line'``.
+        :raises ValueError: for another type (samples and reactions have their own searchers).
+        """
+        return AdvancedSearcher(self._con, self.element_manager, self.get_root_collection().id, element_type)
+
+    def search_elements(self, term: str, collection: Collection | None = None, element_types: list[str] | None = None,
+                        per_page: int = 15, page: int = 1) -> StructureSearchResult:
+        """
+        The UI's search box: elements whose searchable text contains ``term`` (case-insensitive
+        substring), with the elements associated with them. ``POST /api/v1/search/all``.
+
+        >>> result = instance.search_elements('benz', element_types=['sample'])
+        >>> [s.short_label for s in result.samples], result.total('sample')
+
+        :param term: the text to find.
+        :param collection: search only this collection (default: "All").
+        :param element_types: keep only these element types, e.g. ``['sample', 'reaction']``.
+        :param per_page: most elements per type (page size).
+        :param page: page number, from 1.
+        :return: a :class:`~chemotion_api.search.structure.StructureSearchResult`
+        """
+        collection_id = collection.id if collection is not None else self.get_root_collection().id
+        return _search_elements(self._con, self.element_manager, term, typing.cast(int, collection_id),
+                                element_types, per_page, page)
+
+    def find_by_code(self, code: str) -> dict:
+        """
+        Resolve the digits of a printed bar or QR code (``GET /api/v1/code_logs/generic``).
+
+        :param code: 6 to 40 digits (6: short bar code, 8 or more: prefix of the full code).
+        :return: the code log with ``source`` (element type, or ``'container'`` for an analysis) and
+            ``source_id``.
+        :raises ValueError: if the code is malformed or unknown.
+        """
+        return _find_by_code(self._con, code)
+
+    def find_reactions_by_structure(self, structure: str, role: str = 'any', mode: str = 'substructure',
+                                    threshold: float = 0.7, collection: Collection | None = None,
+                                    limit: int = 50) -> list[Reaction]:
+        """
+        Reactions in which a structure occurs in a given role. The ELN's structure search returns every
+        reaction linked to a matching sample in any role; this keeps the ones where a matching molecule is
+        a product, starting material or reactant.
+
+        >>> instance.find_reactions_by_structure('c1ccccc1O', role='product')
+
+        :param structure: SMILES or molfile.
+        :param role: ``'any'``, ``'product'``, ``'starting_material'`` or ``'reactant'``.
+        :param mode: ``'substructure'`` or ``'similar'``.
+        :param threshold: minimum Tanimoto similarity (``mode='similar'``).
+        :param collection: search only this collection (default: "All").
+        :param limit: most reactions asked from the server.
+        :return: the reactions (partially loaded; each loads fully on first access). Each has the attribute
+            ``matched_roles``, the roles in which a matching molecule occurs.
+        """
+        searcher = self.search_structure()
+        return _find_reactions(searcher, structure, role, mode, threshold,
+                               None if collection is None else collection.id, limit)
 
     @property
     def all_element_classes(self) -> dict[str, dict[str, str]]:

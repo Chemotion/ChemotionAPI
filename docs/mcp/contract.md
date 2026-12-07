@@ -21,6 +21,7 @@ rule it broke. Nothing else is an error at render time.
 chemotion_api/mcp/
   __init__.py        # nothing that imports the MCP SDK
   render.py          # literal encoding and the Snippet builder (no MCP SDK)
+  data/              # helpers snippets call to build `result` (no MCP SDK): common.py + one module per area
   catalog.py         # Tool, the registry, argument validation (no MCP SDK)
   tools/             # one module per area; each defines TOOLS: list[Tool]
   server.py          # the stdio server (the only module that imports the `mcp` SDK)
@@ -47,14 +48,18 @@ Tool(
 
 - **Schemas** are closed (`additionalProperties: false`), give every property a `description`,
   bound arrays (`maxItems`) and use `enum` for operation selectors (`action: "add" | "change" |
-  "delete"`). Ids are integers `>= 1`.
+  "delete"`). Ids are integers `>= 1`, except vessel and vessel template ids, which are UUID
+  strings (`format: uuid`).
 - **`effect`**: `read` changes nothing in the ELN. `write` changes records. `destructive` deletes,
   removes, transfers, or changes something the web UI cannot undo. A tool's class is that of its
   worst action. A destructive tool has an input `confirm` with `const: true`, required for every
   destructive action: at the top level when all its actions are destructive, else through
-  `if`/`then` on the action selector. A call without it fails validation.
-- **`calls`** lists the receivers and methods as `Class.method` of `chemotion_api`. The tests check
-  each against the client's real signatures on the same commit (M7.2).
+  `if`/`then` on the action selector. A call without it fails validation. The one exception is
+  `run_write_operation`: it is `destructive` in the catalog (its worst case) but takes `confirm`
+  optionally and passes it to the delegated tool, whose own rule decides (inventory Q12).
+- **`calls`** lists the receivers and methods as `Class.method` of `chemotion_api`, and helper
+  functions of `chemotion_api/mcp/data/<module>.py` as `<module>.function` (e.g. `common.plain`). The tests check each against the
+  real signatures on the same commit (M7.2).
 - **Description**: one or two sentences from `min_tools.json`, then what `result` holds and, for
   write and destructive tools, the effect. Descriptions in `min_tools.json` are the source; a tool
   may add to them but not contradict them. A tool that writes in several calls says that a failure
@@ -86,9 +91,9 @@ result = …
 - **Effects are explicit**: every save, delete or transfer is a visible call; nothing happens
   through a property setter the reader could miss without a following `save()`.
 - **Values**: a read tool's `result` is plain JSON-compatible data (dict, list, str, number, bool,
-  None), built with the helpers of `chemotion_api/mcp/data.py` (no SDK import), so the caller can
+  None; the one exception is file content a tool returns as bytes, see Files), built with the helpers of `chemotion_api/mcp/data/` (no SDK import), so the caller can
   print or serialise it. A write tool's `result` is a small dict naming what it wrote (ids, short
-  labels). Helper functions are call targets like client methods (`data.element_summary`).
+  labels). Helper functions are call targets like client methods (`common.element_summary`).
 - **Files**: a path argument is a path in the caller's Python environment. Tools that produce files
   write them to a path argument, or return bytes in `result`; each such tool says which.
 
@@ -97,7 +102,8 @@ result = …
 User values reach the source only as Python literals, through `render.lit()`:
 
 - Accepted types are the JSON ones: `str`, `int`, `float` (finite), `bool`, `None`, `list`, `dict`
-  with `str` keys. Anything else is refused.
+  with `str` keys. Anything else is refused, and so is an `int` too long for `repr`
+  (`sys.get_int_max_str_digits()`): both give the invalid-argument error, not an exception.
 - `lit()` encodes with `repr` and checks that `ast.literal_eval` of the result equals the value.
 - Identifiers, attribute names, imports and call targets come only from the tool's template, never
   from arguments. Where an argument picks a field or a type, the template maps it through a fixed
@@ -109,7 +115,8 @@ User values reach the source only as Python literals, through `render.lit()`:
 
 - Offline (`tests/unit/test_mcp_*.py`, run by `just test`): schema validation, deterministic
   output, hostile strings staying inside one literal, `ast.parse`, declared call targets, the
-  destructive `confirm`, and that the tool list equals `min_tools.json` (from M7 on).
+  destructive `confirm`, and that the tool list equals `min_tools.json` minus the tools M0.4 leaves
+  out of this client line (from M7 on).
 - Live (`tests/test_mcp_*.py`, `integration` through the `instance_with_collection` fixtures):
   the rendered snippet is run with `exec(source, {"instance": instance})` against the seeded test
   stack and its `result` and effects are checked. Tests create their data in their own collection.
