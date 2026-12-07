@@ -28,8 +28,8 @@ def make_tool(**kw):
 def test_registry_discovers_get_reaction():
     reg = catalog.registry()
     assert "get_reaction" in reg
-    assert reg["get_reaction"].work_package == "M1.3"
-    assert reg["get_reaction"].calls == ("Instance.get_reaction",)
+    assert reg["get_reaction"].work_package == "M3.2"
+    assert "Instance.get_reaction" in reg["get_reaction"].calls
 
 
 def test_registry_rejects_duplicate_names():
@@ -110,7 +110,8 @@ def test_registry_rejects_malformed_tools(kw):
 
 
 def test_call_renders_get_reaction():
-    assert catalog.call("get_reaction", {"id": 42}).split("\n")[1:] == ["result = instance.get_reaction(42)", ""]
+    assert catalog.call("get_reaction", {"id": 42}).split("\n")[2:] == [
+        "reaction = instance.get_reaction(42)", "result = reactions.reaction_data(reaction)", ""]
 
 
 def test_call_is_deterministic():
@@ -141,7 +142,7 @@ def test_unknown_tool():
 
 def test_call_targets_and_undeclared():
     src = catalog.call("get_reaction", {"id": 1})
-    assert catalog.call_targets(src) == {"get_reaction"}
+    assert catalog.call_targets(src) == {"get_reaction", "reaction_data"}
     tool = catalog.registry()["get_reaction"]
     assert catalog.undeclared_calls(tool, src) == set()
     assert catalog.undeclared_calls(tool, "x = instance.get_reaction(1)\nx.save()\nos.system('a')") == {"save", "system"}
@@ -159,7 +160,7 @@ def test_every_registered_tool_declares_its_calls():
 
 
 def test_reaction_module_exports_tools():
-    assert [t.name for t in REACTION_TOOLS] == ["get_reaction"]
+    assert "get_reaction" in [t.name for t in REACTION_TOOLS]
 
 
 def test_import_without_the_sdk():

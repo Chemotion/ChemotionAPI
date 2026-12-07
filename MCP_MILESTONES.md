@@ -17,7 +17,7 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 | M0 Decisions, coverage inventory and snippet contract | `mcp/coverage-contract` | Done | Pending |
 | M1 Local Python server and safe source rendering | `mcp/stdio-server` | Done | Pending |
 | M2 Collections, records, search and annotations | `mcp/collections-and-records` | Done | Pending |
-| M3 Samples, reactions and experiment records | `mcp/experiment-records` | Planned | Pending |
+| M3 Samples, reactions and experiment records | `mcp/experiment-records` | Done | Pending |
 | M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Planned | Pending |
 | M5 LabIMotion and account | `mcp/labimotion-and-account` | Planned | Pending |
 | M6 Operation discovery | `mcp/operation-discovery` | Planned | Pending |
@@ -94,11 +94,13 @@ Notes from the implementation: generic elements are addressed as `type: "generic
 
 ### Work packages
 
-- M3.1 Fix `get_sample` on ELN 4.0.2 (issue #71), then implement it, `update_sample`, and `change_sample_structure`. Cover documented amounts, units, molecule lookups, components, and stored structures.
-- M3.2 Implement `get_reaction` in full, `remove_materials`, `calculate_stoichiometry`, and `scale_reaction`. Check role and amount semantics and sample splitting. `scale_reaction` creates a reaction in several calls; its description states that a failure part-way leaves the records written up to that point.
-- M3.3 Implement `get_research_plan`, `create_research_plan`, `edit_research_plan_body`, and `list_table_layouts`. Cover documented body entries, tables and schemas, metadata, measurements, and structure uploads.
-- M3.4 Implement `get_wellplate`, `create_wellplate`, `assign_wells`, `remove_well_samples`, `edit_readout_titles`, `import_wellplate_spreadsheet`, and `edit_screen_contents`. Cover documented wellplate templates, layouts, and screen links.
-- M3.5 Implement `design_experiments`, `create_variation_screen`, `edit_variation_rows`, `analyze_screen`, and `reaction_series_table`. Cover documented reaction variation methods, and test the calculations against the reference values from M0.5.
+- M3.1 Fix `get_sample` on ELN 4.0.2 (issue #71), then implement it, `update_sample`, and `change_sample_structure`. Cover documented amounts, units, molecule lookups, components, and stored structures. (done)
+- M3.2 Implement `get_reaction` in full, `remove_materials`, `calculate_stoichiometry`, and `scale_reaction`. Check role and amount semantics and sample splitting. `scale_reaction` creates a reaction in several calls; its description states that a failure part-way leaves the records written up to that point. (done)
+- M3.3 Implement `get_research_plan`, `create_research_plan`, `edit_research_plan_body`, and `list_table_layouts`. Cover documented body entries, tables and schemas, metadata, measurements, and structure uploads. (done)
+- M3.4 Implement `get_wellplate`, `create_wellplate`, `assign_wells`, `remove_well_samples`, `edit_readout_titles`, `import_wellplate_spreadsheet`, and `edit_screen_contents`. Cover documented wellplate templates, layouts, and screen links. (done)
+- M3.5 Implement `design_experiments`, `create_variation_screen`, `edit_variation_rows`, `analyze_screen`, and `reaction_series_table`. Cover documented reaction variation methods, and test the calculations against the reference values from M0.5. (done)
+
+Notes from the implementation: moving a sample to another well is a swap with an occupied well (the ELN cannot clear a well, so a move into an empty one would leave the sample in both); `import_wellplate_spreadsheet` sets readouts, readout titles and sample molarity, not which sample sits in which well; `remove_well_samples` leaves the samples in no well, and the ELN then deletes them; the variations tools support the 4.0.x variations format.
 
 **Acceptance criteria**
 - As M2; computed results match the reference values from M0.5.
