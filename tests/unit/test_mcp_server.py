@@ -100,4 +100,4 @@ def test_stdio_extended_flag_lists_the_same_set_while_no_tool_is_extended():
             return (await c.list_tools()).tools
     tools = run(go)
     assert not any(t.extended for t in catalog.registry().values())  # M8 adds the first one
-    assert {t.name for t in tools} == set(catalog.active())
+    assert {t.name for t in tools} == set(catalog.registry())
