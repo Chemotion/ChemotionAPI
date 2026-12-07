@@ -90,6 +90,20 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 - README: supported versions, `pip install 'chemotion-api[mcp]'`, the build command, client
   configuration and how to run a returned snippet with an authenticated `instance`.
 
+### MCP server (M8): extended coverage
+
+- 29 extended tools, offered only by `chemotion_api mcp --extended` and listed in
+  `docs/mcp/extended_tools.json`:
+  - administration (M8.1): `admin_users`, `admin_user_access`, `admin_groups`, `admin_devices`,
+    `admin_system`, `admin_support_links`, `admin_ontologies`, `edit_predefined_text_templates`;
+  - optional services (M8.2): `scifinder_search`, `predict_reaction`, `simulate_nmr`,
+    `compute_tasks`, `sample_tasks`, `list_instruments`, `spectra_process`;
+  - records, history and exchange (M8.3): `create_samples`, `create_reaction`,
+    `edit_reaction_materials`, `list_solvents`, `locate_record`, `record_history`,
+    `delete_records`, `delete_collection`, `import_samples`, `export_records`,
+    `transfer_collection_zip`, `get_structure_image`, `download_file`, `share_collection`.
+- Tools that write local files refuse an existing file; `overwrite` needs `confirm`.
+
 ## 403.0.1-rc.1 — `chemotion/main` rebuilt on the 401.1.2 line
 
 `chemotion/main`, the line for unreleased ELN `main`, now carries everything on `main` up to

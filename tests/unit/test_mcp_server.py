@@ -27,7 +27,7 @@ def test_list_tools_in_memory():
     info, tools = run(go)
     assert info.name == "chemotion-api" and info.version == client_version()
     reg = catalog.registry()
-    assert {t.name for t in tools} == set(reg)
+    assert {t.name for t in tools} == set(catalog.active())
     for t in tools:
         assert t.input_schema == reg[t.name].input_schema
         assert t.annotations.read_only_hint is (reg[t.name].effect == "read")
@@ -94,10 +94,10 @@ def test_stdio_lists_exactly_the_active_tools_and_replies_are_text_only():
         assert not getattr(reply, "structured_content", None)
 
 
-def test_stdio_extended_flag_lists_the_same_set_while_no_tool_is_extended():
+def test_stdio_extended_flag_lists_the_extended_tools_too():
     async def go():
         async with Client(_stdio("--extended")) as c:
             return (await c.list_tools()).tools
     tools = run(go)
-    assert not any(t.extended for t in catalog.registry().values())  # M8 adds the first one
+    assert any(t.extended for t in catalog.registry().values())
     assert {t.name for t in tools} == set(catalog.registry())
