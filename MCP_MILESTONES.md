@@ -17,9 +17,9 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 | M0 Decisions, coverage inventory and snippet contract | `mcp/coverage-contract` | Done | Pending |
 | M1 Local Python server and safe source rendering | `mcp/stdio-server` | Done | Pending |
 | M2 Collections, records, search and annotations | `mcp/collections-and-records` | Done | Pending |
-| M3 Samples, reactions and experiment records | `mcp/experiment-records` | Planned | Pending |
-| M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Planned | Pending |
-| M5 LabIMotion and account | `mcp/labimotion-and-account` | Planned | Pending |
+| M3 Samples, reactions and experiment records | `mcp/experiment-records` | Done | Pending |
+| M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Done | Pending |
+| M5 LabIMotion and account | `mcp/labimotion-and-account` | Done | Pending |
 | M6 Operation discovery | `mcp/operation-discovery` | Planned | Pending |
 | M7 Coverage verification and local release | `mcp/local-release` | Planned | Pending |
 | M8 Extended coverage | `mcp/extended-coverage` | Planned | Pending |
@@ -94,11 +94,13 @@ Notes from the implementation: generic elements are addressed as `type: "generic
 
 ### Work packages
 
-- M3.1 Fix `get_sample` on ELN 4.0.2 (issue #71), then implement it, `update_sample`, and `change_sample_structure`. Cover documented amounts, units, molecule lookups, components, and stored structures.
-- M3.2 Implement `get_reaction` in full, `remove_materials`, `calculate_stoichiometry`, and `scale_reaction`. Check role and amount semantics and sample splitting. `scale_reaction` creates a reaction in several calls; its description states that a failure part-way leaves the records written up to that point.
-- M3.3 Implement `get_research_plan`, `create_research_plan`, `edit_research_plan_body`, and `list_table_layouts`. Cover documented body entries, tables and schemas, metadata, measurements, and structure uploads.
-- M3.4 Implement `get_wellplate`, `create_wellplate`, `assign_wells`, `remove_well_samples`, `edit_readout_titles`, `import_wellplate_spreadsheet`, and `edit_screen_contents`. Cover documented wellplate templates, layouts, and screen links.
-- M3.5 Implement `design_experiments`, `create_variation_screen`, `edit_variation_rows`, `analyze_screen`, and `reaction_series_table`. Cover documented reaction variation methods, and test the calculations against the reference values from M0.5.
+- M3.1 Fix `get_sample` on ELN 4.0.2 (issue #71), then implement it, `update_sample`, and `change_sample_structure`. Cover documented amounts, units, molecule lookups, components, and stored structures. (done)
+- M3.2 Implement `get_reaction` in full, `remove_materials`, `calculate_stoichiometry`, and `scale_reaction`. Check role and amount semantics and sample splitting. `scale_reaction` creates a reaction in several calls; its description states that a failure part-way leaves the records written up to that point. (done)
+- M3.3 Implement `get_research_plan`, `create_research_plan`, `edit_research_plan_body`, and `list_table_layouts`. Cover documented body entries, tables and schemas, metadata, measurements, and structure uploads. (done)
+- M3.4 Implement `get_wellplate`, `create_wellplate`, `assign_wells`, `remove_well_samples`, `edit_readout_titles`, `import_wellplate_spreadsheet`, and `edit_screen_contents`. Cover documented wellplate templates, layouts, and screen links. (done)
+- M3.5 Implement `design_experiments`, `create_variation_screen`, `edit_variation_rows`, `analyze_screen`, and `reaction_series_table`. Cover documented reaction variation methods, and test the calculations against the reference values from M0.5. (done)
+
+Notes from the implementation: moving a sample to another well is a swap with an occupied well (the ELN cannot clear a well, so a move into an empty one would leave the sample in both); `import_wellplate_spreadsheet` sets readouts, readout titles and sample molarity, not which sample sits in which well; `remove_well_samples` leaves the samples in no well, and the ELN then deletes them; the variations tools support the 4.0.x variations format.
 
 **Acceptance criteria**
 - As M2; computed results match the reference values from M0.5.
@@ -110,10 +112,12 @@ Notes from the implementation: generic elements are addressed as `type: "generic
 
 ### Work packages
 
-- M4.1 Implement `get_analyses`, `create_analysis`, `update_analysis`, `delete_analysis`, `attach_files`, and `record_files`. Cover dataset methods, the inbox, attachment previews, and annotations. Treat file paths as paths in the caller's Python environment.
-- M4.2 Implement `get_spectrum`, `get_safety_data`, and `save_safety_sheet`. Cover documented ChemSpectra operations, chemical inventory, and safety-sheet lookup, download, and attachment.
-- M4.3 Implement `preview_import`, `create_report`, and `list_reports`. Cover report archives, polling, and converter profiles. `preview_import` writes nothing, and a queued report is distinct from a ready one.
-- M4.4 Implement `check_entries` and `summarize_work`, with the client additions M0.5 specified. Document selection rules, which fields and time ranges are checked, and what the snippet assigns to `result`.
+- M4.1 Implement `get_analyses`, `create_analysis`, `update_analysis`, `delete_analysis`, `attach_files`, and `record_files`. Cover dataset methods, the inbox, attachment previews, and annotations. Treat file paths as paths in the caller's Python environment. (done)
+- M4.2 Implement `get_spectrum`, `get_safety_data`, and `save_safety_sheet`. Cover documented ChemSpectra operations, chemical inventory, and safety-sheet lookup, download, and attachment. (done)
+- M4.3 Implement `preview_import`, `create_report`, and `list_reports`. Cover report archives, polling, and converter profiles. `preview_import` writes nothing, and a queued report is distinct from a ready one. (done)
+- M4.4 Implement `check_entries` and `summarize_work`, with the client additions M0.5 specified. Document selection rules, which fields and time ranges are checked, and what the snippet assigns to `result`. (done)
+
+Notes from the implementation: `record_files` covers the types whose Attachments tab the ELN lists (wellplate, research plan, device description, macromolecule sample, generic elements); the inbox has no minimum tool (assigning an inbox file creates a new analysis); `save_safety_sheet` from a vendor needs the product found by the ELN's vendor lookup, which has no tool; `preview_import` cannot know what the server resolves (structures, CAS); a report is queued and `list_reports` downloads it once it is ready.
 
 **Acceptance criteria**
 - As M2; files a snippet writes land at the path the caller gave.
@@ -124,8 +128,10 @@ Notes from the implementation: generic elements are addressed as `type: "generic
 
 ### Work packages
 
-- M5.1 Implement `list_element_klasses` and cover LabIMotion element, segment, and dataset templates. Include documented field and layer authoring, validation, revisions, releases, hub operations, generic variations, MTT requests, and ontology lookup.
-- M5.2 Implement `get_account`, `update_account_settings`, `edit_affiliations`, `edit_group`, `list_notifications`, `update_notifications`, `list_text_templates`, and `edit_text_template`. Cover documented profile, personal templates, structure editor settings, account security, and inventory settings.
+- M5.1 Implement `list_element_klasses` and cover LabIMotion element, segment, and dataset templates. Include documented field and layer authoring, validation, revisions, releases, hub operations, generic variations, MTT requests, and ontology lookup. (done)
+- M5.2 Implement `get_account`, `update_account_settings`, `edit_affiliations`, `edit_group`, `list_notifications`, `update_notifications`, `list_text_templates`, and `edit_text_template`. Cover documented profile, personal templates, structure editor settings, account security, and inventory settings. (done)
+
+Notes from the implementation: M5.1 has one minimum tool, `list_element_klasses`; the template authoring methods the client has (klass creation and upload, layers and fields, save/validate/release, revisions, the Hub, ontology terms, MTT, generic variations) have no minimum tool and are candidates for M8. Listing notifications lets the ELN mark silent and channel-type-5 messages as read. Group abbreviations are 2–5 characters.
 
 **Acceptance criteria**
 - As M2; template tests create their klasses and remove them afterwards.

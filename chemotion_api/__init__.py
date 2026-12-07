@@ -37,10 +37,11 @@ from chemotion_api.elements import ElementSet, Wellplate, Sample, Reaction, Gene
 from chemotion_api.elements.sample import MoleculeManager
 from chemotion_api.connection import Connection, request_error, _origin
 from chemotion_api.elements import literature, research_plan
-from chemotion_api import account, chemicals, compute, reports, scifinder, vessels
+from chemotion_api import account, chemicals, compute, notebook, reports, scifinder, vessels
 from chemotion_api import sample_tasks as _sample_tasks
 from chemotion_api.sample_tasks import SampleTask
 from chemotion_api import profile as user_profile
+from chemotion_api import notifications as _notifications
 from chemotion_api.text_templates import TextTemplates
 from chemotion_api.spectra import Spectra
 from chemotion_api.schema_manager import SUPPORTED_ELN_MAJOR, UnsupportedServerVersion
@@ -345,6 +346,18 @@ class Instance:
     def report_archives(self) -> list[reports.Archive]:
         """Your generated reports, newest first, as the UI's *Archive* tab lists them."""
         return reports.archives(self._con)
+
+    def check_entries(self, collection=None, types=('reaction', 'sample'), checks=None, updated_from=None,
+                      updated_to=None, limit: int = 200) -> notebook.Findings:
+        """Scan reactions and samples you can read for gaps in the lab record; changes nothing.
+        See :func:`chemotion_api.notebook.check_entries` for the checks and the selection rules."""
+        return notebook.check_entries(self, collection, types, checks, updated_from, updated_to, limit)
+
+    def summarize_work(self, since, until=None, collection=None, types=('sample', 'reaction'),
+                       limit: int = 200) -> dict:
+        """The records created or changed in a time window, counted and listed; changes nothing.
+        See :func:`chemotion_api.notebook.summarize_work`."""
+        return notebook.summarize_work(self, since, until, collection, types, limit)
 
     def research_plan_table_schemas(self) -> list[dict]:
         """Your saved research-plan table layouts: ``{'id', 'name', 'value'}`` dicts."""
@@ -775,6 +788,25 @@ class Instance:
     def set_reaction_short_label(self, prefix: str, count: int) -> None:
         """Set the prefix and counter of your reaction short labels."""
         account.set_reaction_label(self._con, prefix, count)
+
+    def notifications(self, is_ack: int = 0) -> list[dict]:
+        """Your notifications, newest first. ``is_ack`` is 0 (unread), 1 (read), 2 (archived) or 9 (all).
+        Listing makes the ELN mark its silent notifications as read. See
+        :func:`chemotion_api.notifications.list_messages`."""
+        return _notifications.list_messages(self._con, is_ack)
+
+    def notification_channels(self) -> list[dict]:
+        """The channels you can subscribe to: ``{'id', 'subject', 'msg_template', 'subscribed'}``
+        (``subscribed`` is ``None`` where the ELN cannot tell, as in 4.0.2)."""
+        return _notifications.channels(self._con)
+
+    def acknowledge_notifications(self, ids, archive: bool = False) -> list[dict]:
+        """Mark notifications (their ``id``) as read, or archive them with ``archive=True``."""
+        return _notifications.acknowledge(self._con, ids, archive)
+
+    def set_channel_subscription(self, channel_id: int, subscribe: bool) -> dict:
+        """Subscribe to a notification channel, or leave it. :return: ``{'channel_id', 'subscribed'}``."""
+        return _notifications.set_subscription(self._con, channel_id, subscribe)
 
     def instruments(self, kind: str = 'all') -> list[str]:
         """The instrument names used in your analyses, as the analysis editor suggests them

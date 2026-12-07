@@ -68,5 +68,5 @@ def test_stdio_subprocess_end_to_end():
             return tools, ok, bad
     tools, ok, bad = run(go)
     assert "get_reaction" in {t.name for t in tools}
-    assert ok.content[0].text.endswith("result = instance.get_reaction(9)\n") and not ok.is_error
+    assert ok.content[0].text.endswith("result = reactions.reaction_data(reaction)\n") and not ok.is_error
     assert bad.is_error

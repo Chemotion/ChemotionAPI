@@ -2,7 +2,19 @@ import abc
 import json
 import re
 from dataclasses import dataclass, field
-from chemotion_api.connection import Connection
+from typing import Any
+
+from chemotion_api.connection import Connection, request_error
+
+_MONTH = re.compile(r'^\d{4}-(0[1-9]|1[0-2])(-\d{2})?$')
+_KEEP: Any = object()  # "leave this field as it is" in User.update_affiliation
+
+
+def _month(value: str, name: str) -> str:
+    """``'YYYY-MM'`` of a month (or of the ``YYYY-MM-DD`` the server returns); else :class:`ValueError`."""
+    if not isinstance(value, str) or not _MONTH.match(value):
+        raise ValueError(f'{name} is a month as "YYYY-MM", not {value!r}.')
+    return value[:7]
 
 
 @dataclass
@@ -204,6 +216,99 @@ class User(abc.ABC):
             raise ConnectionError(f'{res.status_code} -> {res.text}')
         return [Affiliation.from_json(row) for row in res.json()]
 
+    def add_affiliation(self, organization: str, country: str | None = None, department: str | None = None,
+                        group: str | None = None, from_: str | None = None, to: str | None = None) -> Affiliation:
+        """Add an affiliation to your account (``POST /api/v1/affiliations``).
+
+        The ELN keeps the organisation, department, group and country in one shared record and links
+        it to you with the period; an equal record that exists is reused. It answers only ``201``, so
+        the new row is found by listing again.
+
+        :param from_: first month, ``'YYYY-MM'``.
+        :param to: last month, ``'YYYY-MM'``.
+        :raises ValueError: for an empty organisation or a month that is not ``YYYY-MM``.
+        :return: the new affiliation (its ``id`` is the one to pass to :meth:`update_affiliation`).
+        """
+        if not isinstance(organization, str) or not organization.strip():
+            raise ValueError('An affiliation needs an organization.')
+        body: dict[str, Any] = {'organization': organization}
+        body |= {k: v for k, v in (('country', country), ('department', department), ('group', group)) if v}
+        if from_:
+            body['from'] = _month(from_, 'from')
+        if to:
+            body['to'] = _month(to, 'to')
+        before = {a.id for a in self.get_affiliations()}
+        res = self._session.post('/api/v1/affiliations', data=body)
+        if res.status_code not in (200, 201):
+            raise request_error(res, f'adding the affiliation "{organization}"')
+        fresh = [a for a in self.get_affiliations() if a.id not in before]
+        if not fresh:
+            raise ConnectionError(f'The ELN accepted the affiliation "{organization}" but did not list it: {res.text}')
+        return fresh[0]
+
+    def update_affiliation(self, affiliation: Affiliation | int, *, organization: str | None = _KEEP,
+                           country: str | None = _KEEP, department: str | None = _KEEP, group: str | None = _KEEP,
+                           from_: str | None = _KEEP, to: str | None = _KEEP) -> Affiliation:
+        """Change one of your affiliations (``PUT /api/v1/affiliations``).
+
+        Fields left out keep their value. ``None`` clears ``country``, ``department`` or ``group``. The
+        ELN ignores an empty period, so ``from_`` and ``to`` cannot be cleared, only replaced.
+
+        :param affiliation: one of :meth:`get_affiliations` or its ``id``.
+        :raises LookupError: if it is not one of your affiliations.
+        :raises ValueError: for an empty organisation, a month that is not ``YYYY-MM``, or a period
+            to clear; also after the change when the ELN stored other organisation fields than sent
+            (it reuses the first shared record that matches the non-empty fields, so clearing a field
+            can fail).
+        """
+        aff_id = affiliation if isinstance(affiliation, int) else affiliation.id
+        if from_ is None or to is None:
+            raise ValueError('The ELN cannot clear the period of an affiliation; give a month to replace it.')
+        current = next((a for a in self.get_affiliations() if a.id == aff_id), None)
+        if current is None:
+            raise LookupError(f'Affiliation {aff_id} is not one of your affiliations.')
+        merged = {'organization': current.organization, 'country': current.country,
+                  'department': current.department, 'group': current.group}
+        for name, value in (('organization', organization), ('country', country), ('department', department),
+                            ('group', group)):
+            if value is not _KEEP:
+                merged[name] = value
+        if not merged['organization'] or not str(merged['organization']).strip():
+            raise ValueError('An affiliation needs an organization.')
+        body: dict[str, Any] = {'id': aff_id} | {k: v for k, v in merged.items() if v}
+        for key, value, old in (('from', from_, current.from_date), ('to', to, current.to_date)):
+            month = _month(value, key) if value is not _KEEP else (_month(old, key) if old else None)
+            if month:
+                body[key] = month
+        res = self._session.put('/api/v1/affiliations', data=body)
+        if res.status_code == 404:
+            raise LookupError(f'Affiliation {aff_id} is not one of your affiliations.')
+        if res.status_code not in (200, 201):
+            raise request_error(res, f'updating affiliation {aff_id}')
+        updated = next(a for a in self.get_affiliations() if a.id == aff_id)
+        # The ELN drops blank fields and links the first shared record that matches the rest, so a field to
+        # clear can stay set (or another record's value can appear). Say so instead of reporting success.
+        wrong = [k for k, v in merged.items() if (getattr(updated, k) or None) != (v or None)]
+        if wrong:
+            raise ValueError(f'The ELN linked affiliation {aff_id} to a shared record whose {", ".join(wrong)} '
+                             f'differ from what was sent: {updated}.')
+        return updated
+
+    def delete_affiliation(self, affiliation: Affiliation | int) -> None:
+        """Remove one of your affiliations (``DELETE /api/v1/affiliations/:id``). The shared
+        organisation record stays: the ELN tries to delete an unused one, but looks it up by the id of
+        your affiliation instead of the record's id.
+
+        :param affiliation: one of :meth:`get_affiliations` or its ``id``.
+        :raises LookupError: if it is not one of your affiliations.
+        """
+        aff_id = affiliation if isinstance(affiliation, int) else affiliation.id
+        if aff_id not in {a.id for a in self.get_affiliations()}:
+            raise LookupError(f'Affiliation {aff_id} is not one of your affiliations.')
+        res = self._session.delete(f'/api/v1/affiliations/{aff_id}')
+        if res.status_code not in (200, 204):
+            raise request_error(res, f'deleting affiliation {aff_id}')
+
     def get_user_labels(self, refresh: bool = False) -> list[UserLabel]:
         """Fetch the user labels visible to this user from ``GET /api/v1/user_labels/list_labels``.
 
@@ -264,6 +369,9 @@ class Group(User):
 
     def __init__(self, session: Connection):
         super().__init__(session)
+        #: Members and administrators as the ELN lists them: ``{'id', 'name', 'initials', 'type'}``.
+        self.users: list[dict[str, Any]] = []
+        self.admins: list[dict[str, Any]] = []
 
     def add_users(self, *users: User):
         """Add people to this group.

@@ -301,6 +301,7 @@ dest.remove_elements(sample)                # stays in 'All'; nothing is deleted
 sample.delete()                          # DELETE /ui_state like the UI; True once it is really gone
 col.delete_elements(s1, r1)              # several at once; returns the elements the server kept
 reaction.delete_analysis(analysis)       # immediate, files cannot be restored
+reaction.delete_dataset(analysis, ds)    # one dataset of an analysis, same rules
 ```
 v4 withdraws elements from your collections and destroys only those left in none, so an element still
 bound to a reaction or shared elsewhere survives. Templates, users, groups and devices need

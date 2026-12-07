@@ -27,6 +27,49 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
   role filter; comments and literature on device descriptions, macromolecule samples and cell
   lines.
 
+### MCP server (M3): samples, reactions and experiment records
+
+- Tools `get_sample`, `update_sample`, `change_sample_structure`, `get_reaction` (now plain data),
+  `remove_materials`, `calculate_stoichiometry`, `scale_reaction`, `get_research_plan`,
+  `create_research_plan`, `edit_research_plan_body`, `list_table_layouts`, `get_wellplate`,
+  `create_wellplate`, `assign_wells`, `remove_well_samples`, `edit_readout_titles`,
+  `import_wellplate_spreadsheet`, `edit_screen_contents`, `design_experiments`,
+  `create_variation_screen`, `edit_variation_rows`, `analyze_screen`, `reaction_series_table`.
+- Fixed: the built-in element types are always known, also when the server's `klasses.json`
+  leaves them out (#71).
+- Fixed: a reaction's product yield is capped at 100 % and solvents get an equivalent, as in the
+  ELN; `Sample.max_amount`, gas TON and TOF.
+- Fixed: setting a reaction's reference sample compared materials by id, so every unsaved material
+  counted as the reference.
+- `Reaction.scale_factor` and `Reaction.scaled_copy()`; research plan body editing
+  (`add_sample`, `add_reaction`, `set_richtext`, `remove_entry`, `move_entry`, table row and
+  column removal); wellplate `Well` objects, `readout_titles`, `well()` and `move_well()` (a swap);
+  `chemotion_api.variations` (design, analysis and series tables of reaction variations), which
+  raises `UnsupportedVariationsFormat` on the uuid variations format of newer ELN branches.
+
+### MCP server (M4): analyses, files, reports and lab data
+
+- Tools `get_analyses`, `create_analysis`, `update_analysis`, `delete_analysis`, `attach_files`,
+  `record_files`, `get_spectrum`, `get_safety_data`, `save_safety_sheet`, `preview_import`,
+  `create_report`, `list_reports`, `check_entries`, `summarize_work`.
+- `AbstractElement.delete_dataset()`, `Analyses.spectrum_info()` (what the ELN stores about a
+  spectrum, without ChemSpectra processing).
+- `chemotion_api.imports.preview_sample_file()`: a local parse of an SDF, MOL, CSV or XLSX sample
+  file with the ELN importer's row rules; writes nothing.
+- `Instance.check_entries()` and `Instance.summarize_work()` (`chemotion_api.notebook`);
+  `ElementSet.load_elements(filter_created_at=)`.
+
+### MCP server (M5): LabIMotion and account
+
+- Tools `list_element_klasses`, `get_account`, `update_account_settings`, `edit_affiliations`,
+  `edit_group`, `list_notifications`, `update_notifications`, `list_text_templates`,
+  `edit_text_template`.
+- `User.add_affiliation()`, `update_affiliation()`, `delete_affiliation()`.
+- `Instance.notifications()`, `notification_channels()`, `acknowledge_notifications()`,
+  `set_channel_subscription()`. ELN 4.0.2 answers `GET /messages/channels_user` with an error;
+  the client then lists the channels without the subscription state (`subscribed: None`).
+- Fixed: `Group.users` and `Group.admins` were dropped when a group was loaded.
+
 ## 403.0.1-rc.1 — `chemotion/main` rebuilt on the 401.1.2 line
 
 `chemotion/main`, the line for unreleased ELN `main`, now carries everything on `main` up to

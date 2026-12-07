@@ -152,8 +152,15 @@ Sample listings omit samples that are only reactants or solvents of a reaction (
 .gas_type / .set_gas_type(GasType) / .allowed_gas_types()   # gas-phase reactions only
 .split() / .copy()                     # save self, return unsaved new Sample
 .toggle_decoupled()
-.load_image() -> Response              # SVG of the structure in .content
+.load_image() -> Response              # SVG of the structure in .content (the sample's own image, else its molecule's)
+.max_amount                            # product only: theoretical maximum mass in g (n(ref) * coefficient ratio * MW / purity)
+.calculate_turnover_number() / .calculate_turnover_frequency()   # gas product: TON, TOF (per hour); None if not computable
 ```
+
+Equivalents follow the ELN: a product's `equivalent` is its yield as a fraction, **at most 1** (a product heavier than
+its maximum counts as 100 %), and a solvent with a density or molarity has an equivalent n(solvent)/n(reference).
+The built-in element types (sample, reaction, ...) are always known to `instance.all_element_classes`, also when the
+server's `klasses.json` omits them (ELN 4.0.2, issue #71).
 
 Property keys (`sample.properties[...]`):
 
@@ -189,6 +196,12 @@ Property keys (`sample.properties[...]`):
 .get_feedstock() / .get_catalyst()
 .update_equivalent() / .update_amount()
 .load_image() -> Response
+.scale_factor({'material_id', 'value', 'unit'}) -> float   # factor that gives a material that amount
+.scaled_copy(collection, factor=None, target=None, include_products=False) -> Reaction
+        # new saved reaction, every starting material/reactant/solvent amount * factor in its own unit (equivalents
+        # stay): splits of the source samples; products are copies with the real amount cleared (include_products:
+        # source amount * factor). Gas-schema reactions, mixtures and polymers raise ValueError. Several requests;
+        # not copied: variations, analyses, segments, status, timestamps. Not an ELN feature.
 
 MaterialList (list of Sample)
   .append(sample)          # starting_materials/reactants: split; products: copy; solvents: as is
@@ -238,6 +251,16 @@ SampleVariation
   .get_amount() (mol) / .get_mass() (g) / .get_volume() (l) / .get_equivalent_or_yield() (fraction)
 ```
 
+`chemotion_api.variations` (ELN 4.0.x format; integer row ids): `design_runs(reaction, factors, design='full_factorial'
+| 'one_factor_at_a_time', max_runs=200)` (factors: temperature, duration, notes, equivalent/quantity with `sample_id`),
+`add_runs(reaction, runs) -> ids`, `edit_rows(reaction, edits)` (`action` set/delete), `row_numbers(reaction, variation)`,
+`analyze(reaction, product_id=None)` (per-row yield recomputed with the row's reference, coefficient ratio and a cap at
+100 %; summary best/worst/mean/median/range/std/replicate groups) and `series_table(reactions)` (one reaction: its rows;
+several: one row each). None of them saves; call `reaction.save()` after `add_runs`/`edit_rows`. A reaction whose
+variations use the uuid diff-list format of newer ELN versions raises `UnsupportedVariationsFormat` (a `ValueError`,
+in `chemotion_api.elements.reaction`) when `.variations` is read. `Variation.group` -> `{'group', 'subgroup'}`;
+`SampleVariation.values` -> the raw frontend values.
+
 Variation segment values: select = option key or label; system-defined = {'value', 'unit'} or a number in
 the default unit (a field without default unit cannot get a value); every variation gets the same segments.
 
@@ -254,12 +277,29 @@ RichText.add_text(text, bold=None, underline=None, italic=None, list=None ('bull
 Table.add_columns(*labels) -> list[col_id]    # ids are letters 'a'..'z'
 Table.add_row(*values, **{col_id: value}) -> Table
 Table.set_entry(row, col_id, value) / .get_column(col_id) / .column_id_by_label(label) / len(table)
+Table.remove_row(row) / .remove_column(col_id)
+
+.add_sample(sample, at_idx=None) / .add_reaction(reaction, at_idx=None) -> entry   # link a saved record
+.set_richtext(idx, text) -> RichText      # replace the text (formatting dropped)
+.remove_entry(idx) -> entry / .move_entry(from_idx, to_idx) -> entry
 ```
+The plan's name is `plan.name` (not in `properties`).
 
 ## 9. Wellplate
 
 `wp.wells` is a list of 12 columns (0-11), each a mapping 'A'-'H' -> Sample | None; assigning a sample stores
 a split. `wp.properties`: name, description. `wp.save()` saves and reloads.
+
+```
+.readout_titles (get/set list[str])   # setting resizes every well's readouts (new ones {'value': '', 'unit': ''})
+.well(x, row) -> Well                 # x 0-based column, row 'A'...; .sample .label .additive .color_code .readouts
+                                      # (list of {'value', 'unit'}, one per title), .position ('A1'), .is_empty()
+.move_well((x, row), (x, row))        # exchanges the samples of two OCCUPIED wells, no split
+```
+The ELN cannot empty a well by an update: a well sent without a sample keeps its sample, so moving a sample to an
+empty well would leave it in both wells (`move_well` refuses). `wells[x][row] = None` removes the sample from the plate,
+and the ELN deletes samples that are in no well afterwards. A spreadsheet import (`import_spreadsheet`) replaces the
+readouts of all wells and the readout titles (and sets sample molarities); it does not place samples.
 
 ## 10. Generic elements
 
@@ -449,6 +489,9 @@ Instance
 .remove_reference(ref) / .set_reference_type(ref, litype)
 .save_analyses()                            # only the analyses (PUT /containers/container)
 .delete_analysis(analysis)                  # immediate, files gone
+.delete_dataset(analysis, dataset)          # one dataset of an analysis, immediate, files gone
+analysis.spectrum_info(include_files=False, dataset_id=None) -> dict   # read-only: kind, status, content text,
+                                            # datasets with attachments {id, filename, aasm_state, is_jcamp, is_peak, ...}; no ChemSpectra call
 .linked_research_plans() -> [{'id', 'name'}]      # samples and reactions
 Sample.get_chemical() -> Chemical                                   # .exists / .save(); .cas, .data
 Sample.attach_safety_sheet(pdf, vendor_name, vendor_product, vendor_info=None, cas=None) -> Chemical
@@ -514,6 +557,14 @@ instance.create_report(*samples_and_reactions, template='standard', file_name=, 
     sample_settings={}, reaction_settings={}, si_reaction_settings={}, page_break=True,
     all_chemicals_in_schemes=True, image_format='png', molecule_serials={}, wait=True) -> Archive
 instance.report_archives() -> [Archive]; Archive.download(path) / .refresh() / .delete()
+instance.check_entries(collection=None, types=('reaction','sample'), checks=None, updated_from=None,
+    updated_to=None, limit=200) -> Findings   # read-only notebook check; [{type,id,short_label,check,message}],
+                                              # .checked {type: n}, .truncated; checks: chemotion_api.notebook.CHECKS
+instance.summarize_work(since, until=None, collection=None, types=('sample','reaction'), limit=200) -> dict
+    # {window, counts {type: {created, updated}}, items, truncated}; times without a zone are UTC
+chemotion_api.imports.preview_sample_file(path, limit=200) -> [dict]   # LOCAL parse of an .sdf/.mol/.csv/.xlsx sample
+    # file: per row action would_create/would_update/skipped, structure kind, values; sends nothing. It cannot know
+    # what the server resolves (structures, CAS lookup, sample ids, unit coercion).
 REPORT_TYPES: standard, spectrum, supporting_information, supporting_information_std_rxn,
               rxn_list_xlsx, rxn_list_csv, rxn_list_html
 ```
@@ -545,6 +596,13 @@ instance.api_tokens() / .create_api_token(otp, name=None, expires_in_days=30) / 
 instance.set_short_label_counter(type, value) / .set_reaction_short_label(prefix, count)
 instance.text_templates(): .predefined_names() / .predefined(name) / .personal() /
     .create_personal(name, ops) / .update_personal(t) / .delete_personal(t) / .toolbar(type) / .set_toolbar(type, groups)
+instance.get_user().add_affiliation(organization, country=None, department=None, group=None, from_=None, to=None) -> Affiliation   # months 'YYYY-MM'
+instance.get_user().update_affiliation(aff_or_id, organization=.., country=.., department=.., group=.., from_=.., to=..)  # left out = kept, None clears (not the period)
+instance.get_user().delete_affiliation(aff_or_id)
+instance.get_user().get_groups() -> [Group(.users, .admins: [{'id','name','initials','type'}])]
+instance.notifications(is_ack=0) -> [dict]   # 0 unread, 1 read, 2 archived, 9 all, newest first; the ELN marks silent ones read when listing
+instance.notification_channels() -> [{'id','subject','msg_template','subscribed'}]   # subscribed None on ELN 4.0.2 (its channels_user route fails)
+instance.acknowledge_notifications(ids, archive=False) / .set_channel_subscription(channel_id, subscribe)   # a duplicate (un)subscribe is a server error
 instance.scifinder_credential() / .scifinder_search(structure, search_for, structure_type)   # provider failure: ConnectionError
 instance.simulate_nmr(mol) / .predict_products(smiles) / .predict_reactants(smiles)
 instance.compute_tasks() / .submit_compute_task(sample); ComputeTask.check() / .revoke() / .delete()
