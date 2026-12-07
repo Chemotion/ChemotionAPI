@@ -150,21 +150,66 @@ class StructureSearcher:
         res = self._connection.post('/api/v1/search/structure', data=self.payload())
         if res.status_code not in (200, 201):
             raise ConnectionError(f'{res.status_code} -> {res.text}')
-        data = res.json() or {}
-        sets: dict[str, ElementSet] = {}
-        totals: dict[str, int] = {}
-        for name, klass in self._element_manager.all_classes.items():
-            if name == 'generic_element':
-                continue
-            # A type the answer has no block for has no matches: an empty set, as total() says 0.
-            block = data.get(f'{name}s')
-            if not isinstance(block, dict):
-                block = {}
-            totals[name] = int(block.get('totalElements') or 0)
-            if not klass.get('is_generic') and element_type_info(name) is None:
-                continue  # a type this client has no class for (one it does not model): counted only
-            element_set = ElementSet(self._connection, klass, self._collection_id, fixed_length=True)
-            for row in block.get('elements') or []:
-                element_set.new_element(row).mark_partial()
-            sets[name] = element_set
-        return StructureSearchResult(sets, totals)
+        return parse_search_result(self._connection, self._element_manager, self._collection_id, res.json() or {})
+
+
+def parse_search_result(connection: Connection, element_manager: ElementManager, collection_id: int,
+                        data: dict) -> StructureSearchResult:
+    """Turn the answer of ``/api/v1/search/structure`` or ``/api/v1/search/all`` into a
+    :class:`StructureSearchResult` (one partially loaded :class:`ElementSet` per element type)."""
+    sets: dict[str, ElementSet] = {}
+    totals: dict[str, int] = {}
+    for name, klass in element_manager.all_classes.items():
+        if name == 'generic_element':
+            continue
+        # A type the answer has no block for has no matches: an empty set, as total() says 0.
+        block = data.get(f'{name}s')
+        if not isinstance(block, dict):
+            block = {}
+        totals[name] = int(block.get('totalElements') or 0)
+        if not klass.get('is_generic') and element_type_info(name) is None:
+            continue  # a type this client has no class for (one it does not model): counted only
+        element_set = ElementSet(connection, klass, collection_id, fixed_length=True)
+        for row in block.get('elements') or []:
+            element_set.new_element(row).mark_partial()
+        sets[name] = element_set
+    return StructureSearchResult(sets, totals)
+
+
+#: The roles of a reaction's samples, with the key of the list in the reaction's JSON.
+REACTION_ROLES = {'starting_material': 'starting_materials', 'reactant': 'reactants', 'product': 'products'}
+
+
+def find_reactions_by_structure(searcher: StructureSearcher, structure: str, role: str = 'any',
+                                mode: str = 'substructure', threshold: float = 0.7,
+                                collection_id: int | None = None, limit: int = 50) -> list:
+    """Reactions with a matching molecule in the given role (see
+    :meth:`chemotion_api.Instance.find_reactions_by_structure`).
+
+    Loads each candidate reaction (one request each). The sample hits give the matching molecule ids; a reaction qualifies when a sample in one of its
+    ``starting_materials``, ``reactants`` or ``products`` lists has such a molecule. Materials of a
+    reaction are copies of their sample with their own ids, so the molecule is what is compared.
+    """
+    if role != 'any' and role not in REACTION_ROLES:
+        raise ValueError(f'role is "any" or one of {", ".join(REACTION_ROLES)}.')
+    if mode not in ('substructure', 'similar'):
+        raise ValueError('mode is "substructure" or "similar".')
+    if mode == 'similar':
+        searcher.similar(structure, threshold)
+    else:
+        searcher.substructure(structure)
+    if collection_id is not None:
+        searcher.in_collection(collection_id)
+    result = searcher.find_max(limit).request()
+    molecule_ids = {(s.json_data.get('molecule') or {}).get('id') for s in list.__iter__(result.samples)}
+    molecule_ids.discard(None)
+    wanted = list(REACTION_ROLES) if role == 'any' else [role]
+    found = []
+    for reaction in list.__iter__(result.reactions):
+        reaction.load()  # the list rows carry no materials
+        roles = [r for r in wanted if any(
+            (m.get('molecule') or {}).get('id') in molecule_ids for m in reaction.json_data.get(REACTION_ROLES[r]) or [])]
+        if roles:
+            reaction.matched_roles = roles
+            found.append(reaction)
+    return found

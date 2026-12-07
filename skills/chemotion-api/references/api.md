@@ -361,9 +361,21 @@ Profile: id, title, description, identifiers, tables, data, matchTables, ols
 
 ```
 instance.search_sample().add_search_condition(match, connector, name=, short_label=, external_label=,
-    inventory_label=, cas=, private_note=)
+    inventory_label=, cas=, private_note=, description=)
 instance.search_reaction().add_search_condition(match, connector, name=, short_label=, status=,
-    conditions=, reaction_type=, temperature_in_c=, duration_in_sec=, private_note=)
+    conditions=, reaction_type=, temperature_in_c=, duration_in_sec=, private_note=, description=,
+    observation=)
+instance.search_advanced('wellplate'|'screen'|'research_plan'|'device_description'|
+    'sequence_based_macromolecule_sample'|'cell_line')   # same builder; .fields lists the field names
+  .add_search_condition(match, connector, **{field: value})     # ValueError for another field
+  .total  # matches on the server, set by request()
+instance.search_elements(term, collection=None, element_types=None, per_page=15, page=1)
+    -> StructureSearchResult   # the UI search box (POST /search/all); approximate text index, also
+                               # returns the records associated with a match
+instance.find_by_code(code)    # 6-40 digits of a bar/QR code -> {'source', 'source_id', ...}; ValueError if unknown
+instance.find_reactions_by_structure(structure, role='any'|'product'|'starting_material'|'reactant',
+    mode='substructure'|'similar', threshold=0.7, collection=None, limit=50) -> list[Reaction]
+    # loads each candidate reaction; each result has .matched_roles
   .in_collection(collection_id) / .find_max(n)   # default 15 results
   .request() -> ElementSet
 EnumMatch: LIKE, NOT_LIKE (case insensitive), LESS_THAN, BIGGER_THAN, EXACT
@@ -412,6 +424,10 @@ AbstractCollection
   .get_screens() / .get_cell_lines() / .get_device_descriptions() / .get_sbmm_samples()   # ElementSet
   .get_vessels() / .new_vessel(template, **fields) / .new_vessels(template, count, base_name=None)
   .inventory_label() -> InventoryLabel | None
+  .graph() -> {'samples', 'reactions', 'molecules'}              # sample explorer; ConnectionError when the server has it off
+  .check_selection_rights(*elements) -> {'deletion_allowed', 'sharing_allowed', 'remove_allowed',
+                                          'update_allowed', 'is_top_secret'}   # POST /permissions/status
+  .split_cell_lines(*lines) -> list[CellLine]                    # POST /cell_lines/split
 Collection
   .export_zip(destination, timeout=900) -> path   # the ELN's native ZIP, via a background job
   .metadata() -> dict | None / .save_metadata(dict)              # DataCite fields
@@ -426,10 +442,10 @@ Instance
 
 ```
 .delete(delete_subsamples=False) -> bool    # True when the record is really gone
-.comments() / .add_comment(content, section=None)
+.comments() / .add_comment(content, section=None)   # also device descriptions, SBMM samples, cell lines
 .private_note() / .set_private_note(text) / .delete_private_note()
 .versions() -> list[Version]                # Version.changes, Version.revert(fields=None)
-.references() / .add_reference(doi=, url=, title=, isbn=, bibtex=, litype='citedOwn')
+.references() / .add_reference(doi=, url=, title=, isbn=, bibtex=, litype='citedOwn')   # also those three types
 .remove_reference(ref) / .set_reference_type(ref, litype)
 .save_analyses()                            # only the analyses (PUT /containers/container)
 .delete_analysis(analysis)                  # immediate, files gone

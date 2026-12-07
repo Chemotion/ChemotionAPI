@@ -1180,6 +1180,89 @@ class AbstractCollection:
             (_child_of(labels[element_id]), f'split of {labels[element_id]}') for element_id in selection])
         return self._load_found(kind, found)
 
+    def graph(self) -> dict[str, list[dict]]:
+        """The collection as the UI's *sample explorer* shows it: its samples, reactions and molecules.
+
+        ``GET /api/v1/explorer?collection_id=<id>``. One request, no element is loaded:
+
+        * ``samples``: ``id``, ``ancestry``, ``molecule_id``, ``name``, ``short_label``, ``sample_svg_file``
+        * ``reactions``: ``id``, ``name``, ``short_label``, ``starting_material_ids``, ``reactant_ids``,
+          ``product_ids`` (sample ids), ``created_at``, ``updated_at``, ``reaction_svg_file``
+        * ``molecules``: ``id``, ``cano_smiles``, ``inchikey``, ``iupac_name``
+
+        :raises ConnectionError: if the server has the sample explorer switched off (it answers 404, as for
+            a route that does not exist), the collection is not readable, or the request fails.
+        """
+        collection_id = self._own_id('a graph')
+        res = self.get_root()._session.get('/api/v1/explorer', params={'collection_id': collection_id})
+        if res.status_code == 404:
+            raise ConnectionError(
+                f'The sample explorer is not available for collection {collection_id}: the server answers 404. '
+                f'Either the collection is not readable for you or the server has the "sample_explorer" '
+                f'UI component switched off.')
+        if res.status_code != 200:
+            raise request_error(res, f'loading the graph of collection {collection_id}')
+        data = res.json() or {}
+        return {key: list(data.get(key) or []) for key in ('samples', 'reactions', 'molecules')}
+
+    def check_selection_rights(self, *elements: AbstractElement) -> dict[str, bool]:
+        """What you may do with a selection of saved elements of this collection, as the UI asks before it
+        enables *Delete*, *Share*, *Remove* and *Split*.
+
+        ``POST /api/v1/permissions/status``. Only the given ids are checked (never "all of a kind").
+        In your own collections everything is allowed; the answer matters in collections shared with you.
+
+        :param elements: saved elements of the built-in types (not generic elements or vessels).
+        :return: ``{'deletion_allowed', 'sharing_allowed', 'remove_allowed', 'update_allowed',
+            'is_top_secret'}``; ``is_top_secret`` is true when the selection holds a top-secret sample
+            (also through its reaction, wellplate or screen).
+        :raises ValueError: for an unsaved element, an unsupported type or no elements.
+        :raises PermissionError: if the collection is not accessible for you.
+        """
+        collection_id = self._own_id('a selection')
+        selection = ui_state_selection(elements, 'check its rights')
+        unsupported = sorted(set(selection) - set(self._COLLECTION_ELEMENT_KINDS))
+        if unsupported:
+            raise ValueError(f'The ELN checks the rights only of {", ".join(self._COLLECTION_ELEMENT_KINDS)}, '
+                             f'not of {", ".join(unsupported)}.')
+        res = self.get_root()._session.post('/api/v1/permissions/status',
+                                            data={'currentCollection': {'id': collection_id}} | selection)
+        if res.status_code in (401, 403, 404):
+            raise PermissionError(f'Collection {collection_id} is not accessible for you ({res.status_code}).')
+        if res.status_code not in (200, 201):
+            raise request_error(res, f'checking the rights on collection {collection_id}')
+        data = res.json() or {}
+        return {key: bool(data.get(key)) for key in (
+            'deletion_allowed', 'sharing_allowed', 'remove_allowed', 'update_allowed', 'is_top_secret')}
+
+    def split_cell_lines(self, *cell_lines: CellLine) -> list[CellLine]:
+        """Split cell line samples, as the UI's *Split* does: each gets a new cell line sample of the same
+        material in this collection (``POST /api/v1/cell_lines/split``, one request each).
+
+        :param cell_lines: saved cell line samples you own.
+        :return: the new cell line samples, loaded, in the order of ``cell_lines``.
+        :raises ValueError: if one is unsaved or not a cell line sample.
+        :raises PermissionError: if you may not add elements to this collection.
+        :raises ConnectionError: if the request fails.
+        """
+        collection_id = self._own_id('cell lines')
+        if not cell_lines or any(getattr(c, 'element_type', None) != 'cell_line' or c.id is None
+                                 or getattr(c, 'is_new', False) for c in cell_lines):
+            raise ValueError('Give the saved cell line samples to split.')
+        session = self.get_root()._session
+        created: list[int] = []
+        for cell_line in cell_lines:
+            res = session.post('/api/v1/cell_lines/split', data={'id': cell_line.id, 'collection_id': collection_id})
+            if res.status_code == 403:
+                raise PermissionError(f'You may not add cell lines to collection "{self.label}".')
+            if res.status_code not in (200, 201):
+                raise request_error(res, f'splitting cell line {cell_line.id}')
+            new_id = (res.json() or {}).get('id')
+            if new_id is None:
+                raise ConnectionError(f'Splitting cell line {cell_line.id} gave no new record: {res.text}')
+            created.append(new_id)
+        return typing.cast(list[CellLine], self._load_found('cell_line', created))
+
     def inventory_label(self):
         """This collection's inventory label (prefix, name, counter), or ``None``."""
         from chemotion_api import chemicals
