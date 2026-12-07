@@ -47,6 +47,9 @@ class Tool:
     # its ``calls`` are those of the delegated tool, and it is exempt from the ``confirm`` rule
     # because the delegated tool's own schema decides whether ``confirm`` is required.
     delegates: bool = False
+    # A tool beyond the minimum list (docs/mcp/min_tools.json): listed and callable only when the
+    # server runs with extended tools (`chemotion_api mcp --extended`, :func:`set_extended`).
+    extended: bool = False
 
 
 def check_tool(tool: Tool) -> None:
@@ -119,6 +122,20 @@ def registry() -> dict[str, Tool]:
     return build_registry(found)
 
 
+_extended = False
+
+
+def set_extended(on: bool) -> None:
+    """Offer the extended tools too (process-wide; the server sets it from ``--extended``)."""
+    global _extended
+    _extended = bool(on)
+
+
+def active() -> dict[str, Tool]:
+    """The tools the server offers: the minimum tools, plus the extended ones after ``set_extended(True)``."""
+    return {n: t for n, t in registry().items() if _extended or not t.extended}
+
+
 def validate(tool: Tool, arguments: Any) -> None:
     """Check ``arguments`` against the tool's schema.
 
@@ -140,10 +157,10 @@ def validate(tool: Tool, arguments: Any) -> None:
 def call(name: str, arguments: dict[str, Any] | None) -> str:
     """Validate ``arguments`` for tool ``name`` and return its snippet source.
 
-    :raises UnknownTool: if ``name`` is not registered
+    :raises UnknownTool: if ``name`` is not one of the offered tools (:func:`active`)
     :raises InvalidArguments: if the arguments break the schema
     """
-    tool = registry().get(name)
+    tool = active().get(name)
     if tool is None:
         raise UnknownTool(f"Unknown tool {name!r}")
     args = {} if arguments is None else arguments

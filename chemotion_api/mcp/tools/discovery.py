@@ -86,7 +86,7 @@ def rank(query: str, tools: list[Tool]) -> list[tuple[float, Tool]]:
 def render_find_operation(args: dict[str, Any]) -> Snippet:
     """Template of ``find_operation``: the matches as one literal, no call."""
     wanted = args.get("effect")
-    candidates = [t for t in catalog.registry().values()
+    candidates = [t for t in catalog.active().values()
                   if t.name not in DISCOVERY_TOOLS and (wanted is None or t.effect == wanted)]
     best = rank(args["query"], candidates)[:args.get("limit", 5)]
     found = [{"name": t.name, "effect": t.effect, "description": t.description, "input_schema": t.input_schema}
@@ -106,7 +106,7 @@ class _Verbatim(Snippet):
 
 
 def _delegate(caller: str, effects: tuple[str, ...], args: dict[str, Any]) -> Snippet:
-    registry = catalog.registry()
+    registry = catalog.active()
     operation = args["operation"]
     valid = sorted(n for n, t in registry.items() if t.effect in effects and n not in DISCOVERY_TOOLS)
     target = registry.get(operation)

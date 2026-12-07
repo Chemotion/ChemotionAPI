@@ -66,14 +66,16 @@ def cli():
 
 @cli.command(name="mcp", help="Run the MCP server on stdio (needs `pip install chemotion-api[mcp]`). "
                               "Its tools return Python source for you to run with an authenticated `instance`.")
-def mcp_server():
+@click.option("--extended", is_flag=True, default=False,
+              help="Also offer the tools beyond the minimum list (administration, optional services, ...).")
+def mcp_server(extended):
     try:
         from chemotion_api.mcp import server
     except ModuleNotFoundError as e:
         if e.name is None or e.name.split(".")[0] != "mcp":
             raise
         raise click.ClickException("The MCP SDK is not installed. Install it with: pip install 'chemotion-api[mcp]'") from e
-    server.run()
+    server.run(extended=extended)
 
 
 @cli.command(help="Fetch all available Version of Chemotion")

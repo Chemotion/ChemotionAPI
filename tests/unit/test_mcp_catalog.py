@@ -214,3 +214,19 @@ def test_deeply_nested_value_is_unrenderable():
         pass
     else:
         raise AssertionError("expected UnrenderableValue")
+
+
+def test_extended_tools_are_offered_only_when_switched_on(monkeypatch):
+    extra = make_tool(name="probe_extended", extended=True)
+    monkeypatch.setattr(catalog, "registry", lambda: {"get_reaction": catalog.build_registry(REACTION_TOOLS)["get_reaction"],
+                                                      "probe_extended": extra})
+    try:
+        catalog.set_extended(False)
+        assert "probe_extended" not in catalog.active()
+        with pytest.raises(UnknownTool):
+            catalog.call("probe_extended", {"id": 1})
+        catalog.set_extended(True)
+        assert "probe_extended" in catalog.active()
+        assert "get_reaction(1)" in catalog.call("probe_extended", {"id": 1})
+    finally:
+        catalog.set_extended(False)
