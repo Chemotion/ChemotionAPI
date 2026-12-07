@@ -43,6 +43,13 @@ class Tool:
     work_package: str
     calls: tuple[str, ...]
     render: Callable[[dict[str, Any]], Snippet]
+    # A meta tool that returns the source of another tool (run_read_operation, run_write_operation):
+    # its ``calls`` are those of the delegated tool, and it is exempt from the ``confirm`` rule
+    # because the delegated tool's own schema decides whether ``confirm`` is required.
+    delegates: bool = False
+    # A tool beyond the minimum list (docs/mcp/min_tools.json): listed and callable only when the
+    # server runs with extended tools (`chemotion_api mcp --extended`, :func:`set_extended`).
+    extended: bool = False
 
 
 def check_tool(tool: Tool) -> None:
@@ -50,7 +57,8 @@ def check_tool(tool: Tool) -> None:
 
     :raises ValueError: if the tool breaks one (bad name or effect, malformed or open schema, a
         property without description, a destructive tool without a required ``confirm`` that is
-        ``const: true``, a ``calls`` entry that is not ``Class.method``)
+        ``const: true`` (a delegating tool is exempt), a ``calls`` entry that is not
+        ``Class.method``; ``calls`` may be empty for a snippet that calls nothing)
     """
     n = tool.name
     if not n.isidentifier():
@@ -59,8 +67,10 @@ def check_tool(tool: Tool) -> None:
         raise ValueError(f"{n}: unknown effect {tool.effect!r}")
     if not tool.description.strip():
         raise ValueError(f"{n}: empty description")
-    if not tool.calls or not all(_CALL.fullmatch(c) for c in tool.calls):
-        raise ValueError(f"{n}: calls must be a non-empty tuple of 'Class.method'")
+    if not all(_CALL.fullmatch(c) for c in tool.calls):
+        raise ValueError(f"{n}: calls must be a tuple of 'Class.method' (empty if the snippet calls nothing)")
+    if tool.delegates and tool.calls:
+        raise ValueError(f"{n}: a delegating tool declares no calls of its own")
     schema = tool.input_schema
     Draft202012Validator.check_schema(schema)
     if schema.get("type") != "object" or schema.get("additionalProperties") is not False:
@@ -69,7 +79,7 @@ def check_tool(tool: Tool) -> None:
     for p, spec in props.items():
         if not isinstance(spec, dict) or not spec.get("description"):
             raise ValueError(f"{n}: property {p!r} has no description")
-    if tool.effect == "destructive":
+    if tool.effect == "destructive" and not tool.delegates:
         if props.get("confirm", {}).get("const") is not True or not _confirm_required(schema):
             raise ValueError(f"{n}: a destructive tool needs a 'confirm' property with const: true, required "
                              "at the top level or in the `then` of an `if` on its destructive actions")
@@ -112,6 +122,20 @@ def registry() -> dict[str, Tool]:
     return build_registry(found)
 
 
+_extended = False
+
+
+def set_extended(on: bool) -> None:
+    """Offer the extended tools too (process-wide; the server sets it from ``--extended``)."""
+    global _extended
+    _extended = bool(on)
+
+
+def active() -> dict[str, Tool]:
+    """The tools the server offers: the minimum tools, plus the extended ones after ``set_extended(True)``."""
+    return {n: t for n, t in registry().items() if _extended or not t.extended}
+
+
 def validate(tool: Tool, arguments: Any) -> None:
     """Check ``arguments`` against the tool's schema.
 
@@ -133,10 +157,10 @@ def validate(tool: Tool, arguments: Any) -> None:
 def call(name: str, arguments: dict[str, Any] | None) -> str:
     """Validate ``arguments`` for tool ``name`` and return its snippet source.
 
-    :raises UnknownTool: if ``name`` is not registered
+    :raises UnknownTool: if ``name`` is not one of the offered tools (:func:`active`)
     :raises InvalidArguments: if the arguments break the schema
     """
-    tool = registry().get(name)
+    tool = active().get(name)
     if tool is None:
         raise UnknownTool(f"Unknown tool {name!r}")
     args = {} if arguments is None else arguments
@@ -168,7 +192,41 @@ def call_targets(source: str) -> set[str]:
     return targets
 
 
+_HEADER_TOOL = re.compile(r"# chemotion_api \S+ · (\w+) \(")
+
+
+def declared_calls_for(name: str, arguments: dict[str, Any] | None = None) -> set[str]:
+    """The call names (the method part of ``calls``) that rendering tool ``name`` may produce.
+
+    For a delegating tool this is the set of the delegated tool's ``calls`` for ``arguments``;
+    the delegated tool is named by ``arguments['operation']``.
+
+    :raises UnknownTool: if ``name`` or the delegated operation is not registered
+    """
+    reg = registry()
+    tool = reg.get(name)
+    if tool is None:
+        raise UnknownTool(f"Unknown tool {name!r}")
+    if tool.delegates:
+        operation = (arguments or {}).get("operation")
+        target = reg.get(operation) if isinstance(operation, str) else None
+        if target is None or target.delegates:  # a runner cannot run a runner
+            raise UnknownTool(f"Unknown operation {operation!r}")
+        return declared_calls_for(target.name)
+    return {c.split(".")[1] for c in tool.calls}
+
+
 def undeclared_calls(tool: Tool, source: str) -> set[str]:
-    """Calls in ``source`` that the tool's ``calls`` do not declare (empty when it is conformant)."""
-    declared = {c.split(".")[1] for c in tool.calls}
+    """Calls in ``source`` that the tool's ``calls`` do not declare (empty when it is conformant).
+
+    A delegating tool's source is the delegated tool's, so it is checked against the ``calls`` of
+    the tool its header names (a source without a known header declares nothing, so all its calls
+    are undeclared).
+    """
+    if tool.delegates:
+        match = _HEADER_TOOL.match(source)
+        target = registry().get(match.group(1)) if match else None
+        declared = {c.split(".")[1] for c in target.calls} if target and not target.delegates else set()
+    else:
+        declared = {c.split(".")[1] for c in tool.calls}
     return call_targets(source) - declared

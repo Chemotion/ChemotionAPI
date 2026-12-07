@@ -31,7 +31,7 @@ def _to_sdk_tool(tool: catalog.Tool) -> types.Tool:
 
 
 async def _list_tools(ctx: ServerRequestContext[Any], params: types.PaginatedRequestParams | None) -> types.ListToolsResult:
-    return types.ListToolsResult(tools=[_to_sdk_tool(t) for t in catalog.registry().values()])
+    return types.ListToolsResult(tools=[_to_sdk_tool(t) for t in catalog.active().values()])
 
 
 async def _call_tool(ctx: ServerRequestContext[Any], params: types.CallToolRequestParams) -> types.CallToolResult:
@@ -55,7 +55,11 @@ async def serve() -> None:
         await server.run(read_stream, write_stream, server.create_initialization_options())
 
 
-def run() -> None:
-    """Entry point of ``chemotion_api mcp``. Logs go to stderr; stdout belongs to the protocol."""
+def run(extended: bool = False) -> None:
+    """Entry point of ``chemotion_api mcp``. Logs go to stderr; stdout belongs to the protocol.
+
+    :param extended: also offer the tools beyond the minimum list (``--extended``)
+    """
+    catalog.set_extended(extended)
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     anyio.run(serve)

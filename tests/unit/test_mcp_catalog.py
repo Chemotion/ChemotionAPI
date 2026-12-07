@@ -102,7 +102,7 @@ def test_destructive_confirm_may_be_required_per_action():
         catalog.build_registry([make_tool(name="mixed", effect="destructive", input_schema=_mixed_schema([]))])
 
 
-@pytest.mark.parametrize("kw", [{"effect": "delete"}, {"calls": ()}, {"calls": ("get_reaction",)},
+@pytest.mark.parametrize("kw", [{"effect": "delete"}, {"calls": ("get_reaction",)},
                                 {"name": "bad name"}, {"description": " "}])
 def test_registry_rejects_malformed_tools(kw):
     with pytest.raises(ValueError):
@@ -215,3 +215,19 @@ def test_deeply_nested_value_is_unrenderable():
         pass
     else:
         raise AssertionError("expected UnrenderableValue")
+
+
+def test_extended_tools_are_offered_only_when_switched_on(monkeypatch):
+    extra = make_tool(name="probe_extended", extended=True)
+    monkeypatch.setattr(catalog, "registry", lambda: {"get_reaction": catalog.build_registry(REACTION_TOOLS)["get_reaction"],
+                                                      "probe_extended": extra})
+    try:
+        catalog.set_extended(False)
+        assert "probe_extended" not in catalog.active()
+        with pytest.raises(UnknownTool):
+            catalog.call("probe_extended", {"id": 1})
+        catalog.set_extended(True)
+        assert "probe_extended" in catalog.active()
+        assert "get_reaction(1)" in catalog.call("probe_extended", {"id": 1})
+    finally:
+        catalog.set_extended(False)

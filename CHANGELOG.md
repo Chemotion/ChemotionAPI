@@ -70,6 +70,14 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
   the client then lists the channels without the subscription state (`subscribed: None`).
 - Fixed: `Group.users` and `Group.admins` were dropped when a group was loaded.
 
+### MCP server (M6): operation discovery
+
+- Tools `find_operation` (ranks the catalog's tools for a plain-language description and returns
+  their names, effect classes and input schemas), `run_read_operation` and `run_write_operation`
+  (return the same snippet as the named tool, byte for byte; a read runner refuses write tools and
+  the write runner refuses read tools).
+- `chemotion_api mcp --extended` also offers the tools marked `extended` (none yet; M8 adds them).
+
 ## 403.0.1-rc.1 — `chemotion/main` rebuilt on the 401.1.2 line
 
 `chemotion/main`, the line for unreleased ELN `main`, now carries everything on `main` up to

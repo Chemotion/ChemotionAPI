@@ -301,7 +301,7 @@ Format per tool: **Calls** (receiver.method, file:line, return type) / **Inputs*
 
 ### M6 Meta tools (no client call)
 
-**find_operation** (read): searches the tool catalog (this inventory) by description; returns name, effect class, input schema. **run_read_operation** (read) / **run_write_operation** (destructive in the catalog, Q12; `confirm` is passed through and the target's rule applies): delegate to the specific tool's template; no client receiver of their own. Inputs `operation_id: str` (a tool name), `arguments: object`. `run_write_operation` must refuse a `read` tool id and vice versa, and must refuse destructive tools without `confirm: true`.
+**find_operation** (read): searches the tool catalog (this inventory) by description; returns name, effect class, input schema. **run_read_operation** (read) / **run_write_operation** (destructive in the catalog, Q12; `confirm` is passed through and the target's rule applies): delegate to the specific tool's template; no client receiver of their own. Inputs `operation: str` (a tool name), `arguments: object`. `run_write_operation` must refuse a `read` tool id and vice versa, and must refuse destructive tools without `confirm: true`.
 
 ## 3. Documented-method classification (`references/api.md` sections 1-25, SKILL.md)
 

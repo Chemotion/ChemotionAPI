@@ -230,7 +230,8 @@ TOOLS = [
         name="find_similar_reactions",
         description=(
             "Find the user's reactions in which a structure (SMILES) occurs as product, starting material, "
-            "reactant or any of these, using the ELN structure search. `result` is `[{id, short_label, name, "
+            "reactant or any of these, using the ELN structure search (e.g. which reactions make, or use, a "
+            "given product). `result` is `[{id, short_label, name, "
             "status, matched_roles}]`. The ELN returns every reaction that uses a matching sample in any role; "
             "the role filter is applied by loading each of those reactions, so a wide search takes a request per "
             "reaction. Changes nothing."),

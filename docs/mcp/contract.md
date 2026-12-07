@@ -59,7 +59,12 @@ Tool(
   optionally and passes it to the delegated tool, whose own rule decides (inventory Q12).
 - **`calls`** lists the receivers and methods as `Class.method` of `chemotion_api`, and helper
   functions of `chemotion_api/mcp/data/<module>.py` as `<module>.function` (e.g. `common.plain`). The tests check each against the
-  real signatures on the same commit (M7.2).
+  real signatures on the same commit (M7.2). `calls` may be empty for a tool whose snippet calls
+  nothing (`find_operation` returns its data as a literal). A tool with `delegates=True`
+  (`run_read_operation`, `run_write_operation`) is checked against the `calls` of the tool it
+  delegates to.
+- **`extended`**: an extended tool (M8) is in the registry but offered, listed and callable only
+  when the server runs as `chemotion_api mcp --extended`.
 - **Description**: one or two sentences from `min_tools.json`, then what `result` holds and, for
   write and destructive tools, the effect. Descriptions in `min_tools.json` are the source; a tool
   may add to them but not contradict them. A tool that writes in several calls says that a failure
