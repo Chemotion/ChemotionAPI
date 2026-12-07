@@ -78,6 +78,18 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
   the write runner refuses read tools).
 - `chemotion_api mcp --extended` also offers the tools marked `extended` (none yet; M8 adds them).
 
+### MCP server (M7): coverage verification and local release
+
+- Offline checks: the tool listing equals `docs/mcp/min_tools.json` (71 names); every minimum tool
+  has a live test; every `calls` entry resolves to a real class method or data function; every
+  tool's snippet (rendered from a minimal valid argument set) parses, reads only `instance`,
+  assigns `result` and its `instance.<method>(...)` calls fit the client's signatures.
+- Stdio tests of the server: discovery lists exactly the active tools, a schema error comes back
+  as an error reply, replies are one text block; `--extended` lists the same set while no tool is
+  extended.
+- README: supported versions, `pip install 'chemotion-api[mcp]'`, the build command, client
+  configuration and how to run a returned snippet with an authenticated `instance`.
+
 ## 403.0.1-rc.1 — `chemotion/main` rebuilt on the 401.1.2 line
 
 `chemotion/main`, the line for unreleased ELN `main`, now carries everything on `main` up to
