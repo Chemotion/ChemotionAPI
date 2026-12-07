@@ -53,8 +53,13 @@ def _stem(word: str) -> str:
     return word
 
 
+# Keyed by stem, so that inflected forms ('showing', 'changed', 'making') map like the base word.
+_STEM_SYNONYMS = {_stem(word): _stem(target) for word, target in _SYNONYMS.items()}
+
+
 def _tokens(text: str) -> list[str]:
-    return [_stem(_SYNONYMS.get(w, w)) for w in _WORD.findall(text.lower()) if w not in _STOPWORDS]
+    stems = (_stem(w) for w in _WORD.findall(text.lower()) if w not in _STOPWORDS)
+    return [_STEM_SYNONYMS.get(s, s) for s in stems]
 
 
 def rank(query: str, tools: list[Tool]) -> list[tuple[float, Tool]]:
@@ -163,8 +168,9 @@ TOOLS = [
             "Find an operation of the ELN by what it does. Describe the need in plain words (for example "
             "'delete an analysis from a sample'); `result` is a list of the best matches, best first, each "
             "with `name`, `effect` (read, write or destructive), `description` and `input_schema`. Then "
-            "call the tool of that name directly, or pass `name` and arguments that fit its `input_schema` "
-            "to `run_read_operation` (read) or `run_write_operation` (write, destructive). Makes no "
+            "call the tool of that name directly, or pass that `name` as `operation` and arguments that fit its "
+            "`input_schema` as `arguments` to `run_read_operation` (read) or `run_write_operation` (write, "
+            "destructive). Makes no "
             "calls and changes nothing."
         ),
         input_schema={
@@ -188,8 +194,9 @@ TOOLS = [
     Tool(
         name="run_read_operation",
         description=(
-            "Run a read operation by its id, with the arguments find_operation shows for it. Workflow: "
-            "`find_operation`, then this tool with the `name` and arguments that fit the `input_schema`. "
+            "Run a read operation by its name, with the arguments find_operation shows for it. Workflow: "
+            "`find_operation`, then this tool with its `name` as `operation` and arguments that fit its "
+            "`input_schema` as `arguments`. "
             "Returns exactly the Python source the specific tool returns for those arguments, so `result` "
             "is what that tool's description says. Refuses a name that is not a registered read operation "
             "and arguments that break its schema. Changes nothing."
@@ -204,8 +211,9 @@ TOOLS = [
     Tool(
         name="run_write_operation",
         description=(
-            "Run a write operation by its id, with the arguments find_operation shows for it. Workflow: "
-            "`find_operation`, then this tool with the `name` and arguments that fit the `input_schema`. "
+            "Run a write operation by its name, with the arguments find_operation shows for it. Workflow: "
+            "`find_operation`, then this tool with its `name` as `operation` and arguments that fit its "
+            "`input_schema` as `arguments`. "
             "Returns exactly the Python source the specific tool returns for those arguments; running "
             "it has that tool's effects (write or destructive, as `find_operation` states). A destructive "
             "action needs `confirm: true` in `arguments` as that tool requires. Refuses a name that is not "

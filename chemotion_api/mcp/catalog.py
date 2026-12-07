@@ -210,7 +210,7 @@ def declared_calls_for(name: str, arguments: dict[str, Any] | None = None) -> se
     if tool.delegates:
         operation = (arguments or {}).get("operation")
         target = reg.get(operation) if isinstance(operation, str) else None
-        if target is None:
+        if target is None or target.delegates:  # a runner cannot run a runner
             raise UnknownTool(f"Unknown operation {operation!r}")
         return declared_calls_for(target.name)
     return {c.split(".")[1] for c in tool.calls}

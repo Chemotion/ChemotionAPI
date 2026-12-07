@@ -91,7 +91,8 @@ GENERATOR_SKIP: dict[str, str] = {}
 
 
 def _registered():
-    return {n: t for n, t in catalog.registry().items() if n not in DISCOVERY_TOOLS}
+    """The operations the runners accept: the offered tools (catalog.active), the discovery tools excepted."""
+    return {n: t for n, t in catalog.active().items() if n not in DISCOVERY_TOOLS}
 
 
 def _find(query, **kw):
@@ -108,7 +109,7 @@ def test_query_table_covers_min_tools():
 
 @pytest.mark.parametrize("name", sorted(QUERIES))
 def test_find_operation_finds_each_tool(name):
-    if name not in catalog.registry():
+    if name not in catalog.active():
         pytest.skip(f"{name} is not registered on this branch")
     names = [m["name"] for m in _find(QUERIES[name], limit=3)]
     assert name in names, f"{QUERIES[name]!r} -> {names}"
@@ -144,6 +145,12 @@ def test_find_operation_excludes_discovery_tools_and_filters_effect():
     assert not {m["name"] for m in _find("run read write operation find", limit=20)} & DISCOVERY_TOOLS
     for effect in ("read", "write", "destructive"):
         assert {m["effect"] for m in _find("sample reaction collection", effect=effect, limit=20)} <= {effect}
+
+
+@pytest.mark.parametrize("query, expected", [("showing sample 12", "get_sample"),
+                                             ("making a new collection", "create_collection")])
+def test_find_operation_synonyms_cover_inflected_words(query, expected):
+    assert _find(query, limit=1)[0]["name"] == expected
 
 
 def test_find_operation_no_match_is_empty_and_limit_applies():
@@ -316,6 +323,8 @@ def test_undeclared_calls_of_a_delegating_tool_follow_the_delegated_tool():
     assert catalog.declared_calls_for("run_read_operation", {"operation": "get_reaction"}) == {"get_reaction", "reaction_data"}
     with pytest.raises(catalog.UnknownTool):
         catalog.declared_calls_for("run_read_operation", {"operation": "nope"})
+    with pytest.raises(catalog.UnknownTool, match="run_read_operation"):
+        catalog.declared_calls_for("run_write_operation", {"operation": "run_read_operation"})
 
 
 def test_generator_stays_linear_on_an_any_of_inside_all_of():
@@ -337,3 +346,13 @@ def test_generator_stays_linear_on_an_any_of_inside_all_of():
     finally:
         signal.alarm(0)
         signal.signal(signal.SIGALRM, old)
+
+
+@pytest.mark.parametrize("name", sorted(DISCOVERY_TOOLS))
+def test_discovery_descriptions_name_the_schema_properties(name):
+    """The descriptions once said to pass `name`, a property the closed schema rejects."""
+    tool = catalog.registry()[name]
+    props = set(tool.input_schema["properties"])
+    if name != "find_operation":
+        assert {"operation", "arguments"} <= props
+        assert "`operation`" in tool.description and "`arguments`" in tool.description
