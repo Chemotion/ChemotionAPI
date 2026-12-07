@@ -14,8 +14,8 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 
 | Milestone | Branch | State | PR |
 |---|---|---|---|
-| M0 Decisions, coverage inventory and snippet contract | `mcp/coverage-contract` | Planned | Pending |
-| M1 Local Python server and safe source rendering | `mcp/stdio-server` | In progress | Pending |
+| M0 Decisions, coverage inventory and snippet contract | `mcp/coverage-contract` | Done | Pending |
+| M1 Local Python server and safe source rendering | `mcp/stdio-server` | Done | Pending |
 | M2 Collections, records, search and annotations | `mcp/collections-and-records` | Planned | Pending |
 | M3 Samples, reactions and experiment records | `mcp/experiment-records` | Planned | Pending |
 | M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Planned | Pending |
@@ -38,11 +38,11 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 ### Work packages
 
 - M0.1 Record the decisions above, and update `docs/mcp/min_tools.json` to match (done).
-- M0.2 Language: Python, inside the package (decided). The server ships in the wheel, needs no second toolchain, and its tests check each generated call against the real signatures of the client on the same commit. Decide the package layout (for example `chemotion_api/mcp/`) and keep the MCP SDK an optional dependency, so the client's own install does not grow.
-- M0.3 Build a coverage inventory with the tool name, skill reference, Python receiver and method, input schema, expected output or effect, and owning work package. Record aliases and case-sensitive names explicitly. Mark each documented method as minimum (M1–M6) or extended (M8), and connection and login methods as caller setup.
-- M0.4 Name the supported ELN versions and client lines. The server is versioned with the client (same wheel); decide whether a snippet checks `chemotion_api.__version__` when it runs in a different environment from the server's. A tool that a line's client cannot serve is left out of that line's server.
-- M0.5 Verify the 71 descriptions against the Python API. Record gaps in behavior such as report jobs, and what `preview_import` shows now that no import tool follows it. Specify the Python client additions needed, including their input and output contracts, and assign them to the work package that will generate the call. The client has nothing yet for `check_entries`, `summarize_work` or `list_table_layouts`. For computed results (`calculate_stoichiometry`, `scale_reaction`, `analyze_screen`, `reaction_series_table`), record reference values taken from the ELN, so that a drift from the ELN's formulas shows up in tests.
-- M0.6 Define the snippet convention:
+- M0.2 Language: Python, inside the package (decided). The server ships in the wheel, needs no second toolchain, and its tests check each generated call against the real signatures of the client on the same commit. Decide the package layout (for example `chemotion_api/mcp/`) and keep the MCP SDK an optional dependency, so the client's own install does not grow. (done)
+- M0.3 Build a coverage inventory with the tool name, skill reference, Python receiver and method, input schema, expected output or effect, and owning work package. Record aliases and case-sensitive names explicitly. Mark each documented method as minimum (M1–M6) or extended (M8), and connection and login methods as caller setup. (done)
+- M0.4 Name the supported ELN versions and client lines. The server is versioned with the client (same wheel); decide whether a snippet checks `chemotion_api.__version__` when it runs in a different environment from the server's. A tool that a line's client cannot serve is left out of that line's server. (done)
+- M0.5 Verify the 71 descriptions against the Python API. Record gaps in behavior such as report jobs, and what `preview_import` shows now that no import tool follows it. Specify the Python client additions needed, including their input and output contracts, and assign them to the work package that will generate the call. The client has nothing yet for `check_entries`, `summarize_work` or `list_table_layouts`. For computed results (`calculate_stoichiometry`, `scale_reaction`, `analyze_screen`, `reaction_series_table`), record reference values taken from the ELN, so that a drift from the ELN's formulas shows up in tests. (done)
+- M0.6 Define the snippet convention (done: [`docs/mcp/contract.md`](docs/mcp/contract.md)):
   - `instance` is the supplied binding, and `result` holds the value of an operation that produces one. A snippet uses other names only for local helpers, such as loop variables. A second value (a sample and its reaction, for example) goes into `result` as a tuple or dict.
   - Saves, deletes, transfers and other immediate effects are explicit calls.
   - Images and files are written to a path the caller gives, or returned as bytes in `result`; each such tool states which.
