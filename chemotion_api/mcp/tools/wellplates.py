@@ -118,7 +118,7 @@ TOOLS = [
     Tool(
         name="assign_wells",
         description=(
-            "Put samples into empty wells of a wellplate, move a sample to another well, and set the well details "
+            "Put samples into empty wells of a wellplate, swap the samples of two wells, and set the well details "
             "(label, additive, colour, readouts). A sample_id puts a split of that sample into an empty well (the "
             "source sample is saved); `swap_with` exchanges the samples of two occupied wells, because the ELN "
             "cannot empty a well by an update. `result` is {id, short_label, name, changed: [positions]}. Effect: "
@@ -186,7 +186,7 @@ TOOLS = [
     Tool(
         name="import_wellplate_spreadsheet",
         description=(
-            "Import a readout spreadsheet into a wellplate. The file is a path in the caller's environment; get "
+            "Import a readout spreadsheet into a wellplate: its readouts, readout titles and sample molarities. The file is a path in the caller's environment; get "
             "the layout with Wellplate.download_template. `result` is the refreshed wellplate as in get_wellplate. "
             "Effect: attaches the file to the wellplate and replaces the readouts of every well and the readout "
             "titles by the sheet's (a sample's molarity is set when the sheet gives one); unsaved edits are "

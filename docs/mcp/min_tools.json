@@ -17,7 +17,7 @@
   },
   {
     "name": "assign_wells",
-    "description": "Put samples into empty wells of a wellplate, move a sample to another well, and set the well details (label, additive, colour, readouts)."
+    "description": "Put samples into empty wells of a wellplate, swap the samples of two wells, and set the well details (label, additive, colour, readouts)."
   },
   {
     "name": "attach_files",
@@ -161,7 +161,7 @@
   },
   {
     "name": "import_wellplate_spreadsheet",
-    "description": "Import a readout spreadsheet into a wellplate."
+    "description": "Import a readout spreadsheet into a wellplate: its readouts, readout titles and sample molarities."
   },
   {
     "name": "list_collections",
