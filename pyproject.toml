@@ -18,6 +18,10 @@ dependencies = [
     "pydantic>=2.0.0,<3",
 ]
 
+[project.optional-dependencies]
+# The MCP server (`chemotion_api mcp`); the SDK is imported by chemotion_api.mcp.server only.
+mcp = ["mcp>=2.3,<3"]
+
 [project.scripts]
 chemotion_api = "chemotion_api.__main__:cli"
 
@@ -30,6 +34,7 @@ dev = [
     "ipykernel>=6.0,<7",        # Jupyter kernel for the example notebooks (pinned to v6)
     "ruff>=0.14",
     "coverage[toml]>=7.6",      # `just cov`; the [tool.coverage.*] config below
+    "mcp>=2.3,<3",              # tests of the MCP server (chemotion_api.mcp.server)
 ]
 docs = [
     # autodoc imports the package, so the docs are built in the project environment (`just docs`).

@@ -1,0 +1,72 @@
+"""Offline end-to-end tests of the MCP server with the SDK client (in memory and over stdio)."""
+import sys
+
+import anyio
+import pytest
+from mcp.client import Client
+from mcp.client.stdio import StdioServerParameters
+
+from chemotion_api.mcp import catalog
+from chemotion_api.mcp.render import client_version
+from chemotion_api.mcp.server import create_server
+
+
+def run(coro_fn):
+    result = {}
+
+    async def main():
+        result["v"] = await coro_fn()
+    anyio.run(main)
+    return result["v"]
+
+
+def test_list_tools_in_memory():
+    async def go():
+        async with Client(create_server()) as c:
+            return c.server_info, (await c.list_tools()).tools
+    info, tools = run(go)
+    assert info.name == "chemotion-api" and info.version == client_version()
+    reg = catalog.registry()
+    assert {t.name for t in tools} == set(reg)
+    for t in tools:
+        assert t.input_schema == reg[t.name].input_schema
+        assert t.annotations.read_only_hint is (reg[t.name].effect == "read")
+
+
+def test_call_tool_returns_one_text_block_with_source():
+    async def go():
+        async with Client(create_server()) as c:
+            return await c.call_tool("get_reaction", {"id": 5})
+    res = run(go)
+    assert not res.is_error and len(res.content) == 1
+    assert res.content[0].text == catalog.call("get_reaction", {"id": 5})
+
+
+@pytest.mark.parametrize("name, args, needle", [
+    ("get_reaction", {}, "required"),
+    ("get_reaction", {"id": 0}, "minimum"),
+    ("get_reaction", {"id": "1"}, "integer"),
+    ("get_reaction", {"id": 1, "x": 2}, "unexpected"),
+    ("nope", {}, "Unknown tool"),
+])
+def test_bad_calls_are_error_results(name, args, needle):
+    async def go():
+        async with Client(create_server()) as c:
+            return await c.call_tool(name, args)
+    res = run(go)
+    assert res.is_error and len(res.content) == 1 and needle in res.content[0].text
+
+
+def test_stdio_subprocess_end_to_end():
+    params = StdioServerParameters(command=sys.executable, args=["-m", "chemotion_api", "mcp"])
+
+    async def go():
+        async with Client(params) as c:
+            tools = (await c.list_tools()).tools
+            ok = await c.call_tool("get_reaction", {"id": 9})
+            bad = await c.call_tool("get_reaction", {"id": -1})
+            return tools, ok, bad
+    tools, ok, bad = run(go)
+    assert "get_reaction" in {t.name for t in tools}
+    assert ok.content[0].text.endswith("result = instance.get_reaction(9)\n") and not ok.is_error
+    assert bad.is_error
