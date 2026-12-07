@@ -173,6 +173,7 @@ SERVER_FIXTURES = {
 SEEDED_MODULES = {
     'test_generic_manager.py', 'test_share.py', 'test_workflow.py', 'test_generic.py',
     'test_reaction_variants.py', 'test_groups.py', 'test_mcp_account_live.py',
+    'test_mcp_ext_admin_live.py',
 }
 SEEDED_TESTS = {
     'test_user.py::test_get_user', 'test_user.py::test_create_device_and_delete',

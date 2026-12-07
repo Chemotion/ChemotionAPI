@@ -34,6 +34,20 @@ def _live_text() -> str:
     return "\n".join(p.read_text() for p in sorted((ROOT / "tests").glob("test_mcp_*_live.py")))
 
 
+EXTENDED_TOOLS = json.loads((ROOT / "docs/mcp/extended_tools.json").read_text())
+
+
+def test_extended_tools_equal_the_extended_list():
+    """docs/mcp/extended_tools.json names exactly the extended tools, with their effect class and package."""
+    extended = {t.name: t for t in catalog.registry().values() if t.extended}
+    assert sorted(e["name"] for e in EXTENDED_TOOLS) == sorted(extended)
+    for entry in EXTENDED_TOOLS:
+        tool = extended[entry["name"]]
+        assert (entry["effect"], entry["work_package"]) == (tool.effect, tool.work_package)
+        assert tool.work_package in ("M8.1", "M8.2", "M8.3")
+    assert not set(extended) & set(MIN_TOOLS)
+
+
 def test_listing_equals_minimum_list():
     assert len(MIN_TOOLS) == len(set(MIN_TOOLS)) == 71
     catalog.set_extended(False)
@@ -112,7 +126,11 @@ def _snippet(name: str) -> str:
         target = RUNNER_SAMPLE[name]
         return catalog.call(name, {"operation": target,
                                    "arguments": minimal_instance(catalog.registry()[target].input_schema)})
-    return catalog.call(name, minimal_instance(tool.input_schema))
+    catalog.set_extended(tool.extended)  # an extended tool is callable only on the --extended server
+    try:
+        return catalog.call(name, minimal_instance(tool.input_schema))
+    finally:
+        catalog.set_extended(False)
 
 
 def _bound_names(tree: ast.AST) -> set[str]:
