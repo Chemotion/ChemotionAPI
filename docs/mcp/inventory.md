@@ -1,7 +1,7 @@
 # MCP coverage inventory (M0.3, M0.5)
 
 Maps the 71 tools of `docs/mcp/min_tools.json` to the `chemotion_api` client. Verified against the client source of this
-worktree (branch `mcp/coverage-contract`, line numbers refer to it) and the ELN source (`/home/martin/Deveolop/KIT/chemotion_ELN`,
+worktree (branch `mcp/coverage-contract`, line numbers refer to it) and the ELN source (a sibling `chemotion_ELN` checkout,
 branch `variation-reaction-schema` = v4.0.2 + 69 commits; the local test stack runs ELN 4.0.2 with LabIMotion 2.3.4).
 Where docs and source disagree, the source wins and the difference is stated.
 
@@ -9,7 +9,7 @@ Conventions. `P:` = `chemotion_api/`. `I` = `Instance` (`P:__init__.py`), `C` = 
 (`P:elements/abstract_element.py`). Every snippet starts from `instance`; `result` is plain data for reads (decision 1 in section 6). Effect class: `read`, `write`, `destructive` (max over the actions of the tool; `confirm: true`
 is proposed only for the destructive actions, see Q2).
 
-Totals: 34 read, 26 write, 11 destructive (71). Mixed-action tools are listed with the class of their worst action.
+Totals: 34 read, 25 write, 12 destructive (71; `run_write_operation` counts as destructive, Q12). Mixed-action tools are listed with the class of their worst action.
 
 ## 0. Cross-cutting findings
 
@@ -102,7 +102,7 @@ Format per tool: **Calls** (receiver.method, file:line, return type) / **Inputs*
 
 **add_elements_to_collection**
 - Calls: `C.assign_elements(dest, *elements)` `collection.py:534` -> `POST /api/v1/collection_elements` (adds membership, element stays in source; returns None). Elements loaded with `I.get_sample(id)` etc. (not loaded fully: `id`/`element_type` suffice, but `get_*` builds lazily so no request).
-- Inputs: `source_collection_id: int` (the source object only supplies the session; 'All' root works); `destination_collection_id: int`; `elements: array(1-100) of {type: "sample"|"reaction"|"research_plan", id}` (description limits it to these three; client also supports the other built-ins, Q3).
+- Inputs: `source_collection_id: int` (the source object only supplies the session; 'All' root works); `destination_collection_id: int`; `elements: array(1-100) of {type: enum(eight built-in types) | generic klass name, id}` (Q3: every type the client sends; not vessels).
 - Result: none (`result = None`). Class: write. Raises ValueError for unsaved/unsupported, PermissionError (403). Gap: none.
 
 **organize**
@@ -141,7 +141,7 @@ Format per tool: **Calls** (receiver.method, file:line, return type) / **Inputs*
 - Inputs: exactly one of `text: str 1-200` or `code: str /^\d{6,40}$/`; `collection_id: int optional`; `types: array optional`; `per_page: int 1-100=15`. Result: per type list `{id, short_label, name}` + totals. Class: read.
 
 **search_text**
-- Calls: **Gap G5 / Q4**. "Where something was written in free text" has no ELN route. Candidates in the ELN: `POST /search/advanced` over text columns (description, observation, content=private note, conditions, ...). Client today: `I.search_sample()` (private_note `content`, external label, name, short_label, cas, inventory_label) and `I.search_reaction()` (name, short_label, status, conditions, reaction_type, private_note ...) `P:search/*.py` -> `.request()` -> `ElementSet`. Recommendation: define `search_text` as a convenience over `search_advanced` limited to free-text fields (sample `content`/`description`? the client field list has no `description`; reaction `conditions`, `content`) and return hits with the matching field name; add the missing text fields in G6. Until decided, M2.3 implements it with the existing fields only.
+- Calls: **Gap G5 / Q4**. "Where something was written in free text" has no ELN route. Candidates in the ELN: `POST /search/advanced` over text columns (description, observation, content=private note, conditions, ...). Client today: `I.search_sample()` (private_note `content`, external label, name, short_label, cas, inventory_label) and `I.search_reaction()` (name, short_label, status, conditions, reaction_type, private_note ...) `P:search/*.py` -> `.request()` -> `ElementSet`. Recommendation: define `search_text` as a convenience over `search_advanced` limited to free-text fields (sample `content`/`description`? the client field list has no `description`; reaction `conditions`, `content`) and return hits with the matching field name; add the missing text fields in G6. Decided in Q4 (section 6): the text fields of samples and reactions through the advanced search, returning the matched field.
 - Inputs: `text: str`, `collection_id`, `types: array(sample|reaction)`, `fields: array optional`. Class: read.
 
 **search_advanced**
@@ -183,7 +183,7 @@ Format per tool: **Calls** (receiver.method, file:line, return type) / **Inputs*
 
 **change_sample_structure**
 - Calls: `m = I.molecule().create_molecule_by_smiles(smiles)` / `.create_molecule_by_molfile(molfile)` (`sample.py:440`/`:478`; ValueError for unresolved SMILES, DUMMY molecule) then `s.molecule = m` :828 (copies density/molarity only if the sample has none) and `s.save()`; `clean_data` then sends `molecule_id` and `molfile` (:1394-1397). Not run: confirm live that the ELN re-renders the structure image and keeps analyses.
-- Inputs: `id`, exactly one of `smiles`, `molfile`. Result: `{id, cano_smiles, inchikey, sum_formular}`. Class: write (previous structure not kept except in versions, Q6). Creates a shared Molecule record if new.
+- Inputs: `id`, exactly one of `smiles`, `molfile`. Result: `{id, old_inchikey, inchikey, cano_smiles, sum_formular}` (Q6). Class: write (previous structure not kept except in versions, Q6). Creates a shared Molecule record if new.
 
 ### M3.2 Reactions
 
@@ -301,7 +301,7 @@ Format per tool: **Calls** (receiver.method, file:line, return type) / **Inputs*
 
 ### M6 Meta tools (no client call)
 
-**find_operation** (read): searches the tool catalog (this inventory) by description; returns name, effect class, input schema. **run_read_operation** (read) / **run_write_operation** (write; confirm rules of the target apply): delegate to the specific tool's template; no client receiver of their own. Inputs `operation_id: str` (a tool name), `arguments: object`. `run_write_operation` must refuse a `read` tool id and vice versa, and must refuse destructive tools without `confirm: true`.
+**find_operation** (read): searches the tool catalog (this inventory) by description; returns name, effect class, input schema. **run_read_operation** (read) / **run_write_operation** (destructive in the catalog, Q12; `confirm` is passed through and the target's rule applies): delegate to the specific tool's template; no client receiver of their own. Inputs `operation_id: str` (a tool name), `arguments: object`. `run_write_operation` must refuse a `read` tool id and vice versa, and must refuse destructive tools without `confirm: true`.
 
 ## 3. Documented-method classification (`references/api.md` sections 1-25, SKILL.md)
 
@@ -387,7 +387,7 @@ Legend: **min(tool)** minimum; **ext 8.1** admin; **ext 8.2** optional services 
 
 ## 4. Computed tools (reference values from the ELN formulas)
 
-Paths: ELN = `/home/martin/Deveolop/KIT/chemotion_ELN` (branch `variation-reaction-schema`, v4.0.2 + 69 commits, HEAD b8258cf1e). Client = `/home/martin/Deveolop/KIT/chemotionapi-mcp-m0/chemotion_api`. In the lists below `S:` = `app/javascript/src/`, `RV:` = `S:apps/mydb/elements/details/reactions/variationsTab/`, `SC:` = `S:apps/mydb/elements/details/reactions/schemeTab/`.
+Paths: ELN = a `chemotion_ELN` checkout (branch `variation-reaction-schema`, v4.0.2 + 69 commits, HEAD b8258cf1e). Client = `chemotion_api/` of this branch. In the lists below `S:` = `app/javascript/src/`, `RV:` = `S:apps/mydb/elements/details/reactions/variationsTab/`, `SC:` = `S:apps/mydb/elements/details/reactions/schemeTab/`.
 
 **Key fact for all four tools.** The ELN has no stoichiometry service. All maths is frontend JS on the models `S:models/Sample.js` and `S:models/Reaction.js`, driven by `SC:ReactionUpdateUtils.js`. The server only stores what the frontend sends (`reactions_samples.equivalent` holds a product's yield as a fraction). The Ruby side has no scaling, no DoE and no cross-row analysis. Searched `app lib config` for design-of-experiments and scale/duplicate logic and found none.
 
@@ -654,9 +654,9 @@ These were the inventory's open questions; the orchestrator decided them as reco
 ([`contract.md`](contract.md)) and `min_tools.json` were updated to match.
 
 1. **Q1 result shape:** read tools assign plain JSON-compatible data (dict, list, str, number, bool, None) to `result`,
-   built by helper functions in `chemotion_api/mcp/data.py` (no SDK import, so a caller without the `mcp` extra can run
+   built by helper functions in `chemotion_api/mcp/data/` (`common.py` and one module per area) (no SDK import, so a caller without the `mcp` extra can run
    snippets). Write tools assign a small dict naming what they wrote (ids, short labels). Helpers count as call targets
-   (`data.element_summary` in `calls`).
+   (`common.element_summary` in `calls`).
 2. **Q2 confirm:** a tool's effect class is its worst action. `confirm: true` is required (schema `if`/`then` on the
    action) only for the destructive actions of mixed tools, and always for `remove_materials`, `remove_well_samples`,
    `delete_analysis`, `import_wellplate_spreadsheet`. `edit_research_plan_body` removals and `change_sample_structure` need
