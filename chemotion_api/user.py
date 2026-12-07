@@ -193,12 +193,12 @@ class User(abc.ABC):
 
     def populate(self, json_contnet):
         self.user_type = json_contnet.get('type')
-        # ``name`` is "first last" and its setter writes ``first_name``; when the split names are
-        # present they win, whatever order the keys arrive in.
-        skip = {'name'} if 'first_name' in json_contnet else set()
+        # ``name`` is "first last" and its setter writes ``first_name``; when a split first name is
+        # given it wins, whatever order the keys arrive in. A null or empty one leaves ``name`` in.
+        skip = {'name'} if json_contnet.get('first_name') else set()
         for (key, val) in json_contnet.items():
             if key not in skip and hasattr(self, key):
-                if re.match(r'^(\"[^\"]+\"=>\"[^\"]+\",? ?)*$', str(val)) is not None:
+                if re.match(r'^(\"[^\"]+\"=>\"[^\"]+\",? ?)+$', str(val)) is not None:
                     val = json.loads(f"{{ {val.replace('=>', ':')} }}")
                 setattr(self, key, val)
         return self

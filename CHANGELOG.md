@@ -14,7 +14,8 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
   the first name. It now loads the new account by id. A rejected account (the ELN answers `201`
   with an `error`) raises `ConnectionError`.
 - `User.populate()` let the combined `name` overwrite `first_name` when the ELN sent `name` after
-  `first_name`. The split names now win, whatever the key order.
+  `first_name`. A non-empty `first_name` now wins, whatever the key order.
+- `User.populate()` turned every empty string (e.g. an empty `email`) into `{}`. It now stays `''`.
 
 ### MCP server (M1)
 
