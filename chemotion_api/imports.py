@@ -35,6 +35,8 @@ _SUPPORTED = ('.csv', '.xlsx', '.sdf', '.mol')
 _NS = {'m': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
 _REL = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
 _PKG_REL = '{http://schemas.openxmlformats.org/package/2006/relationships}'
+#: A molfile counts line (``COUNTS_LINE`` of the ELN's SDF importer).
+_COUNTS_LINE = re.compile(r'^\s*\d+\s+\d+.*V[23]000')
 
 
 def preview_sample_file(path: str, limit: int = 200) -> list[dict[str, Any]]:
@@ -47,7 +49,9 @@ def preview_sample_file(path: str, limit: int = 200) -> list[dict[str, Any]]:
     creates a decoupled sample, unless its ``decoupled`` cell answers no; empty rows are ignored. In a
     spreadsheet the first row is the header, matched case-insensitively. An ``.xlsx`` is read from the
     sheet ``sample``, ``sample_chemicals`` or else the first. For SDF/MOL every record is one row; its data
-    items are its columns. See the module docstring for what is not simulated.
+    items are its columns. The SDF importer creates a sample for every record: one without atoms falls
+    back to its SMILES or CAS tag, else is imported without a structure; only a record with no atoms and
+    no data is skipped. See the module docstring for what is not simulated.
 
     :param path: the file.
     :param limit: the most rows to return (the first ones, in file order).
@@ -123,10 +127,17 @@ def _preview_rows(rows: Iterator[tuple[int, dict[str, Any]]], limit: int, header
         if molfile and tabular and 'M  END' not in molfile:
             notes.append('the molfile has no "M  END" line; the ELN may not read it.')
         if not tabular:
-            structure_atoms = row.get('_atoms')
-            if structure_atoms == 0:
-                structure, action = 'none', 'skipped'
-                notes[:] = ['the record has no atoms: the ELN reports "No Molecule found" for it.']
+            # The SDF importer has no update by sample id and no decoupled refusal: an unresolvable
+            # record falls back to its SMILES or CAS tag, then goes in without a structure; only a
+            # blank record is dropped.
+            action, update_id, notes = 'would_create', None, []
+            if structure == 'none':
+                if any(k != MOLFILE_HEADER and not k.startswith('_') for k in values):
+                    notes.append('the record has no atoms, SMILES or CAS: the ELN imports it as a sample '
+                                 'without a structure.')
+                else:
+                    action = 'skipped'
+                    notes.append('the record has no atoms and no data: the ELN skips it.')
         recognised = {MOLFILE_HEADER, SAMPLE_ID_HEADER, *SMILES_HEADERS, *KNOWN_COLUMNS}
         shown = {k: v for k, v in values.items() if not k.startswith('_')}
         unknown = [k for k in shown if k.strip().lower() not in recognised] if tabular else []
@@ -165,7 +176,7 @@ def _xlsx_rows(path: str) -> tuple[list[str], Iterator[tuple[int, list[str]]]]:
     try:
         with zipfile.ZipFile(path) as book:
             return _read_xlsx(book)
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError) as e:
+    except (zipfile.BadZipFile, KeyError, IndexError, ElementTree.ParseError) as e:
         raise ValueError(f'{path} is not a readable .xlsx workbook: {e}') from e
 
 
@@ -203,8 +214,10 @@ def _read_xlsx(book: zipfile.ZipFile) -> tuple[list[str], Iterator[tuple[int, li
         table.append((int(row.get('r') or len(table) + 1), [cells.get(i, '') for i in range(width)]))
     if not table:
         raise ValueError(f'The sheet {pick!r} is empty.')
-    header = [h.strip() for h in table[0][1]]
-    rest = (r for r in table[1:])
+    # The ELN reads the header from sheet row 1; a sheet whose row 1 is empty has no header.
+    has_header = table[0][0] == 1
+    header = [h.strip() for h in table[0][1]] if has_header else []
+    rest = (r for r in (table[1:] if has_header else table))
     return header, ((n, cells + [''] * (len(header) - len(cells))) for n, cells in rest)
 
 
@@ -215,6 +228,8 @@ def _sdf_rows(path: str) -> Iterator[tuple[int, dict[str, Any]]]:
     try:
         with open(path, encoding='utf-8', errors='replace') as handle:
             text = handle.read()
+    except FileNotFoundError:
+        raise
     except OSError as e:
         raise ValueError(f'{path} cannot be read: {e}') from e
     records = [r for r in re.split(r'^\$\$\$\$[ \t]*\r?$\n?', text, flags=re.MULTILINE) if r.strip()]
@@ -227,9 +242,16 @@ def _sdf_rows(path: str) -> Iterator[tuple[int, dict[str, Any]]]:
         atoms = 0
         if end is not None:
             molfile = '\n'.join(lines[:end + 1])
-            counts = lines[3] if len(lines) > 3 else ''
-            match = re.match(r'\s*(\d+)', counts)
-            atoms = int(match.group(1)) if match else 0
+            # As the ELN counts atoms: V3000 from its COUNTS line, else the V2000 counts line wherever
+            # it is (editors such as Ketcher omit the title line, moving it up to line 3).
+            v3000 = re.search(r'^M\s+V30\s+COUNTS\s+(\d+)', molfile, flags=re.MULTILINE)
+            if v3000:
+                atoms = int(v3000.group(1))
+            else:
+                counts = next((line for line in lines[:end] if _COUNTS_LINE.match(line)),
+                              lines[3] if len(lines) > 3 else '')
+                match = re.match(r'\s*(\d+)', counts)
+                atoms = int(match.group(1)) if match else 0
             row[MOLFILE_HEADER] = molfile if atoms else ''
         row['_atoms'] = atoms
         name: str | None = None

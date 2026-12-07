@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import typing
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, TypedDict
 
 from chemotion_api.elements import ElementSet
@@ -82,6 +82,14 @@ def _utc(value: datetime | str | None) -> datetime | None:
     if isinstance(value, str):
         value = datetime.fromisoformat(value)
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+def _utc_end(value: datetime | str | None) -> datetime | None:
+    """:func:`_utc` for the end of a window: a date without a time means the end of that day."""
+    end = _utc(value)
+    if end is not None and isinstance(value, str) and len(value.strip()) == 10:
+        end += timedelta(days=1, microseconds=-1)
+    return end
 
 
 def parse_eln_time(text: Any) -> datetime | None:
@@ -160,7 +168,7 @@ def check_entries(instance: Instance, collection: AbstractCollection | int | Non
         raise ValueError(f'Unknown check {", ".join(unknown)}; use {", ".join(ALL_CHECKS)}.')
     if not 1 <= limit <= 500:
         raise ValueError('limit is between 1 and 500.')
-    start, end = _utc(updated_from), _utc(updated_to)
+    start, end = _utc(updated_from), _utc_end(updated_to)
     col = _resolve(instance, collection)
     found = Findings()
     for type_name in types:
@@ -264,7 +272,7 @@ def summarize_work(instance: Instance, since: datetime | str, until: datetime | 
     if unknown:
         raise ValueError(f'Cannot summarise {", ".join(unknown)}; use {", ".join(SUMMARY_TYPES)}.')
     start = _utc(since)
-    end = _utc(until) or datetime.now(UTC)
+    end = _utc_end(until) or datetime.now(UTC)
     if start is None or end < start:
         raise ValueError('The window must end after it starts.')
     col = _resolve(instance, collection)

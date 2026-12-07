@@ -208,3 +208,9 @@ def test_element_set_filters_on_the_creation_time_when_asked(monkeypatch):
     assert sent[1]['from_date'] == int(datetime(2026, 12, 1, tzinfo=UTC).timestamp())
     records.page = 1  # a later page keeps the option
     assert sent[-1]['filter_created_at'] is True
+
+
+def test_a_date_only_end_bound_includes_that_whole_day(monkeypatch, instance):
+    late_on_the_day = _record(1, 'sample', created='07.12.2026, 18:00:00 +0000', updated='07.12.2026, 18:00:00 +0000')
+    out = _summary(monkeypatch, instance, _Fake(sample=[late_on_the_day]), since='2026-12-01', until='2026-12-07')
+    assert out['counts']['sample'] == {'created': 1, 'updated': 0}

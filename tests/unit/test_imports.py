@@ -82,7 +82,17 @@ def test_sdf_records_and_their_data_items(tmp_path):
     assert (first['row'], first['action'], first['structure']) == (1, 'would_create', 'molfile')
     assert first['values']['name'] == 'ethanol' and first['values']['cas'] == '64-17-5'
     assert first['values']['molfile'].endswith('M  END')
-    assert (second['action'], second['structure']) == ('skipped', 'none') and 'No Molecule' in second['notes'][0]
+    # the ELN's SDF importer takes a record without atoms in without a structure; only a blank one is dropped
+    assert (second['action'], second['structure']) == ('would_create', 'none')
+    assert 'without a structure' in second['notes'][0]
+    blank = preview_sample_file(_csv(tmp_path, EMPTY_MOL + '\n', 'blank.mol'))
+    assert [(r['action'], r['structure']) for r in blank] == [('skipped', 'none')]
+    v3000 = ('\n  test\n\n  0  0  0     0  0            999 V3000\nM  V30 BEGIN CTAB\n'
+             'M  V30 COUNTS 1 0 0 0 0\nM  V30 END CTAB\nM  END')
+    untitled = MOLFILE.split('\n', 1)[1]          # Ketcher omits the title line
+    for text in (v3000, untitled):
+        [row] = preview_sample_file(_csv(tmp_path, text + '\n', 'x.mol'))
+        assert (row['action'], row['structure']) == ('would_create', 'molfile')
     one = preview_sample_file(_csv(tmp_path, MOLFILE + '\n', 'one.mol'))
     assert [(r['row'], r['action']) for r in one] == [(1, 'would_create')]
     with pytest.raises(ValueError, match='no record'):
@@ -103,3 +113,38 @@ def test_nothing_is_written_or_sent(tmp_path, monkeypatch):
     before = sorted(p.name for p in tmp_path.iterdir())
     preview_sample_file(path)
     assert sorted(p.name for p in tmp_path.iterdir()) == before
+
+
+# ---- review fixes of PR 84
+
+def _rewrite(path, member, transform):
+    import zipfile
+    with zipfile.ZipFile(path) as book:
+        items = {n: book.read(n) for n in book.namelist()}
+    items[member] = transform(items[member].decode()).encode()
+    with zipfile.ZipFile(path, 'w') as book:
+        for name, data in items.items():
+            book.writestr(name, data)
+    return path
+
+
+def test_a_missing_sdf_is_file_not_found(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        preview_sample_file(str(tmp_path / 'missing.sdf'))
+
+
+def test_a_shared_string_index_past_the_table_is_a_value_error(tmp_path):
+    path = write_xlsx(str(tmp_path / 's.xlsx'), {'sample': [['SMILES'], ['CCO']]})
+    _rewrite(path, 'xl/worksheets/sheet1.xml', lambda xml: xml.replace('<v>1</v>', '<v>99</v>'))
+    with pytest.raises(ValueError, match='not a readable'):
+        preview_sample_file(path)
+
+
+def test_the_header_is_sheet_row_one_only(tmp_path):
+    # the ELN reads the header from row 1; headers in row 2 under an empty row 1 are refused
+    path = write_xlsx(str(tmp_path / 's.xlsx'), {'sample': [['SMILES'], ['CCO']]})
+    _rewrite(path, 'xl/worksheets/sheet1.xml',
+             lambda xml: xml.replace('r="A2"', 'r="A3"').replace('<row r="2">', '<row r="3">')
+                            .replace('r="A1"', 'r="A2"').replace('<row r="1">', '<row r="2">'))
+    with pytest.raises(ValueError):
+        preview_sample_file(path)

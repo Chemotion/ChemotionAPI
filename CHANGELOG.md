@@ -58,6 +58,7 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
   file with the ELN importer's row rules; writes nothing.
 - `Instance.check_entries()` and `Instance.summarize_work()` (`chemotion_api.notebook`);
   `ElementSet.load_elements(filter_created_at=)`.
+
 ### MCP server (M5): LabIMotion and account
 
 - Tools `list_element_klasses`, `get_account`, `update_account_settings`, `edit_affiliations`,

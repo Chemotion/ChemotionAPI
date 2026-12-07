@@ -57,7 +57,7 @@ TOOLS = [
                 "checks": {"type": "array", "minItems": 1, "maxItems": len(ALL_CHECKS), "uniqueItems": True,
                            "items": {"enum": list(ALL_CHECKS)}, "description": "Checks to run (default all)."},
                 "updated_from": {**_TIME, "description": "Only records updated at or after this ISO date or date-time."},
-                "updated_to": {**_TIME, "description": "Only records updated at or before this ISO date-time."},
+                "updated_to": {**_TIME, "description": "Only records updated at or before this ISO date-time (a date alone: the end of that day)."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 200,
                           "description": "Most records to examine per type."},
             },
@@ -81,7 +81,7 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "since": {**_TIME, "description": "Start of the window (ISO date-time)."},
-                "until": {**_TIME, "description": "End of the window (ISO date-time); default now."},
+                "until": {**_TIME, "description": "End of the window (ISO date-time; a date alone: the end of that day); default now."},
                 "collection_id": int_id("Only this collection (own or shared with you); default: All."),
                 "types": {"type": "array", "minItems": 1, "maxItems": len(SUMMARY_TYPES), "uniqueItems": True,
                           "items": {"enum": list(SUMMARY_TYPES)}, "description": "Record types (default sample, reaction)."},

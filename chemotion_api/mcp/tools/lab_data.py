@@ -61,7 +61,7 @@ TOOLS = [
             "`{type, id, short_label, structure, analysis_id, name, kind, status, content, datasets}`: `structure` "
             "is the sample's molecule (`smiles`, `inchikey`, `formula`, `molecular_weight`, `names`), a reaction's "
             "`materials`, else null; `content` the analysis text (the peak list or summary of the spectra editor); "
-            "each dataset has `files` `{id, filename, aasm_state, content_type, filesize, thumb, is_jcamp, "
+            "each dataset has `attachments` `{id, filename, aasm_state, content_type, filesize, thumb, is_jcamp, "
             "is_peak, is_edited}`. With `include_files` the JCAMP files also carry their bytes under `content` "
             "(the one place `result` holds bytes). Changes nothing."),
         input_schema={

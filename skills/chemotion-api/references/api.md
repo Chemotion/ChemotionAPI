@@ -491,7 +491,7 @@ Instance
 .delete_analysis(analysis)                  # immediate, files gone
 .delete_dataset(analysis, dataset)          # one dataset of an analysis, immediate, files gone
 analysis.spectrum_info(include_files=False, dataset_id=None) -> dict   # read-only: kind, status, content text,
-                                            # datasets with files {id, filename, aasm_state, is_jcamp, is_peak, ...}; no ChemSpectra call
+                                            # datasets with attachments {id, filename, aasm_state, is_jcamp, is_peak, ...}; no ChemSpectra call
 .linked_research_plans() -> [{'id', 'name'}]      # samples and reactions
 Sample.get_chemical() -> Chemical                                   # .exists / .save(); .cas, .data
 Sample.attach_safety_sheet(pdf, vendor_name, vendor_product, vendor_info=None, cas=None) -> Chemical
