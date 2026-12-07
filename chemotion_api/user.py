@@ -257,7 +257,9 @@ class User(abc.ABC):
         :param affiliation: one of :meth:`get_affiliations` or its ``id``.
         :raises LookupError: if it is not one of your affiliations.
         :raises ValueError: for an empty organisation, a month that is not ``YYYY-MM``, or a period
-            to clear.
+            to clear; also after the change when the ELN stored other organisation fields than sent
+            (it reuses the first shared record that matches the non-empty fields, so clearing a field
+            can fail).
         """
         aff_id = affiliation if isinstance(affiliation, int) else affiliation.id
         if from_ is None or to is None:
@@ -283,11 +285,19 @@ class User(abc.ABC):
             raise LookupError(f'Affiliation {aff_id} is not one of your affiliations.')
         if res.status_code not in (200, 201):
             raise request_error(res, f'updating affiliation {aff_id}')
-        return next(a for a in self.get_affiliations() if a.id == aff_id)
+        updated = next(a for a in self.get_affiliations() if a.id == aff_id)
+        # The ELN drops blank fields and links the first shared record that matches the rest, so a field to
+        # clear can stay set (or another record's value can appear). Say so instead of reporting success.
+        wrong = [k for k, v in merged.items() if (getattr(updated, k) or None) != (v or None)]
+        if wrong:
+            raise ValueError(f'The ELN linked affiliation {aff_id} to a shared record whose {", ".join(wrong)} '
+                             f'differ from what was sent: {updated}.')
+        return updated
 
     def delete_affiliation(self, affiliation: Affiliation | int) -> None:
         """Remove one of your affiliations (``DELETE /api/v1/affiliations/:id``). The shared
-        organisation record is deleted with it when nobody else uses it.
+        organisation record stays: the ELN tries to delete an unused one, but looks it up by the id of
+        your affiliation instead of the record's id.
 
         :param affiliation: one of :meth:`get_affiliations` or its ``id``.
         :raises LookupError: if it is not one of your affiliations.

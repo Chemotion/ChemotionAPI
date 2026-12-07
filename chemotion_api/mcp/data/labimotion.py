@@ -20,6 +20,15 @@ def _layers(klass: GenericObj) -> list[dict[str, Any]]:
             for layer in props.layers]
 
 
+def _released(klass: GenericObj) -> bool:
+    """Whether the klass has a released version. The release copy is parsed on first access and may not parse
+    (old templates); it still exists then, and one such klass must not fail the whole listing."""
+    try:
+        return klass.release is not None
+    except Exception:  # noqa: BLE001 - any parse failure of the stored release copy
+        return True
+
+
 def klass_row(kind: str, klass: GenericObj, with_layers: bool = False) -> dict[str, Any]:
     """One template as ``{kind, id, name, label, klass_prefix, icon_name, desc, version, identifier, uuid,
     is_active, is_generic, released}``, plus ``element_klass`` (a segment's element type), ``ols_term_id`` (a
@@ -32,7 +41,7 @@ def klass_row(kind: str, klass: GenericObj, with_layers: bool = False) -> dict[s
         'kind': kind, 'id': klass.id, 'name': getattr(klass, 'name', None), 'label': klass.label,
         'klass_prefix': getattr(klass, 'klass_prefix', None), 'icon_name': getattr(klass, 'icon_name', None),
         'desc': klass.desc, 'version': klass.version, 'identifier': klass.identifier, 'uuid': klass.uuid,
-        'is_active': klass.is_active, 'is_generic': klass.is_generic, 'released': klass.release is not None,
+        'is_active': klass.is_active, 'is_generic': klass.is_generic, 'released': _released(klass),
     }
     if kind == 'segment':
         row['element_klass'] = getattr(klass, 'element_klass').name

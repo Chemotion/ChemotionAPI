@@ -148,8 +148,8 @@ def render_edit_affiliations(args: dict[str, Any]) -> Snippet:
     kwargs = ", ".join(f"{py}={lit(args[k])}" for k, py in _AFF_ARGS.items() if k in args and k != "organization")
     if action == "delete":
         s = Snippet("edit_affiliations", "destructive",
-                    f"deletes affiliation {args['id']} of your account (the shared organisation record goes too "
-                    "when nobody else uses it).")
+                    f"deletes affiliation {args['id']} of your account (the shared organisation record "
+                    "stays).")
     else:
         s = Snippet("edit_affiliations", "write")
     s.add_import(*_IMPORT)
@@ -202,10 +202,12 @@ def render_edit_group(args: dict[str, Any]) -> Snippet:
     if action == "add_members":
         s.add("group.add_users_by_id(*members)")
     elif action == "remove_members":
-        s.add("for member in members:", "    group.remove_user_by_id(member)")
+        s.add("account.change_members(group, members, 'remove')")
+        s.assign("result", f"account.group_after_removal(person, {gid})")
+        return s
     else:
-        call = "promote_admin" if args["admin"] else "demote_admin"
-        s.add("for member in members:", f"    group.{call}(member)")
+        how = "promote" if args["admin"] else "demote"
+        s.add(f"account.change_members(group, members, {lit(how)})")
     s.assign("result", f"account.group_row(account.find_group(person, {gid}))")
     return s
 
@@ -215,7 +217,7 @@ _USERS = {
                  "items": int_id("A user id."), "description": "People by user id."},
     "user_names": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": True,
                    "items": {"type": "string", "minLength": 1, "maxLength": 100},
-                   "description": "People by exact full name or abbreviation (must match exactly one person)."},
+                   "description": "People by exact full name (must match exactly one person the ELN's name search finds)."},
 }
 
 
@@ -396,7 +398,8 @@ TOOLS = [
             "`set_admin` makes the people administrators (`admin` true) or ordinary members (false; the last "
             "administrator cannot be demoted); `delete` removes the group and needs `confirm: true`. You must "
             "administrate the group, except that you may remove yourself. `result` is the group `{id, name, "
-            "name_abbreviation, users, admins}` (a deletion: `{action, group_id}`). Writes the group; adding "
+            "name_abbreviation, users, admins}` (a deletion: `{action, group_id}`; after removing yourself: "
+            "`{id, left: true}`). Writes the group; adding "
             "people gives them what is shared with the group."),
         input_schema={
             "type": "object",
@@ -436,8 +439,8 @@ TOOLS = [
         },
         effect="destructive", work_package=WORK_PACKAGE,
         calls=("Instance.get_user", "Person.create_group", "account.resolve_users", "account.find_group",
-               "account.group_row", "Group.add_users_by_id", "Group.remove_user_by_id", "Group.promote_admin",
-               "Group.demote_admin", "Group.delete"),
+               "account.group_row", "Group.add_users_by_id", "account.change_members",
+               "Group.delete", "account.group_after_removal"),
         render=render_edit_group,
     ),
     Tool(

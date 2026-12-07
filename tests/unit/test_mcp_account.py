@@ -243,7 +243,7 @@ def test_snippets_read_as_described():
         "affiliation = person.update_affiliation(2, department=None, from_='2020-01')",
         'result = account.affiliation_row(affiliation)']
     src = catalog.call('edit_group', {'action': 'set_admin', 'group_id': 4, 'admin': False, 'user_ids': [2]})
-    assert 'group.demote_admin(member)' in src and 'promote_admin' not in src
+    assert "account.change_members(group, members, 'demote')" in src and 'promote' not in src
     src = catalog.call('update_notifications', {'action': 'archive', 'ids': [3]})
     assert 'instance.acknowledge_notifications([3], archive=True)' in src
     src = catalog.call('update_notifications', {'action': 'unsubscribe', 'channel_id': 5})
@@ -322,7 +322,9 @@ def _p(id_, name, initials):
 
 def test_resolve_users():
     inst = _people(_p(2, 'Max Mustermann', 'MM'), _p(3, 'Max Mueller', 'MMU'), _p(4, 'Anna', 'AN'))
-    assert data.resolve_users(inst, ids=[7, 2], names=['max mustermann', 'MMU', 'Anna']) == [7, 2, 3, 4]
+    assert data.resolve_users(inst, ids=[7, 2], names=['max mustermann', 'Max Mueller', 'Anna']) == [7, 2, 3, 4]
+    with pytest.raises(LookupError, match='does not name exactly one person'):
+        data.resolve_users(inst, names=['MMU'])  # abbreviations are not searched by the ELN
     assert data.resolve_users(inst) == []
     with pytest.raises(LookupError, match=r"'Max' does not name exactly one person.*Max Mueller \(MMU, id 3\)"):
         data.resolve_users(inst, names=['Max'])
@@ -573,3 +575,40 @@ def test_job_notification_helpers_are_untouched():
                                                {'id': 2, 'subject': 'Other', 'content': {}}]}))
     assert [m['id'] for m in notifications.notifications(session, ['Import'])] == [1]
     assert session.calls[0][2] == {'params': {'is_ack': 9}}
+
+
+def test_change_members_names_what_was_changed_before_a_failure():
+    calls = []
+
+    def demote(member):
+        if member == 3:
+            raise ValueError('422 last admin')
+        calls.append(member)
+
+    group = SimpleNamespace(remove_user_by_id=None, promote_admin=None, demote_admin=demote)
+    with pytest.raises(RuntimeError, match=r'member 3 failed \(422 last admin\); already changed \(demote\): \[2\]'):
+        data.change_members(group, [2, 3, 4], 'demote')
+    assert calls == [2]
+
+
+# ---- review fixes of PR 83
+
+def test_update_affiliation_refuses_a_field_the_eln_did_not_clear():
+    # The ELN reuses the shared record matching the non-empty fields, so the department stays set.
+    current = _row(5, 'KIT', '2020-01-01', '2021-06-30', department='Chem')
+    session = _Session(_Res(200, [current]), _Res(200, True), _Res(200, [current]))
+    with pytest.raises(ValueError, match='department'):
+        _person(session).update_affiliation(5, department=None)
+
+
+def test_group_after_removal_when_you_left_the_group():
+    person = SimpleNamespace(get_groups=lambda: [SimpleNamespace(id=1)])
+    assert data.group_after_removal(person, 4) == {'id': 4, 'left': True}
+
+
+def test_check_profile_saved_ignores_the_positions_the_eln_renumbers():
+    profile = SimpleNamespace(data={'layout_detail_sample': {'properties': 1, 'qc': 2, 'analyses': 3}})
+    assert data.check_profile_saved(profile, 'layout_detail_sample', {'qc': 1})['key'] == 'layout_detail_sample'
+    hidden = SimpleNamespace(data={'layout_detail_sample': {'properties': 1, 'qc': -1}})
+    with pytest.raises(ValueError):
+        data.check_profile_saved(hidden, 'layout_detail_sample', {'qc': 1})

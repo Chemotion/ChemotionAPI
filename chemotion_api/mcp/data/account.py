@@ -42,19 +42,30 @@ def find_group(person: Person, group_id: int) -> Group:
     raise LookupError(f'You are not in a group with id {group_id}.')
 
 
+def group_after_removal(person: Person, group_id: int) -> dict[str, Any]:
+    """:func:`group_row` of the group after members were removed, or ``{'id', 'left': True}`` when the user removed
+    themselves and so no longer sees the group."""
+    try:
+        return group_row(find_group(person, group_id))
+    except LookupError:
+        return {'id': group_id, 'left': True}
+
+
 def resolve_users(instance: Instance, ids: list[int] | None = None, names: list[str] | None = None) -> list[int]:
-    """User ids from ids and from names. A name is matched exactly (case ignored) against the full name or the
-    abbreviation of the people the ELN finds for it.
+    """User ids from ids and from names. A name is matched exactly (case ignored) against the full name of
+    the people the ELN's name search finds for it (a prefix search of first, last and full names that
+    returns at most a few people; abbreviations are not searched).
 
     :raises LookupError: if a name matches nobody or more than one person (the message lists the candidates).
     """
     found: list[int | None] = list(ids or [])
     for name in names or []:
         people = instance.find_user_by_name(name)
-        exact = [p for p in people if name.lower() in (str(p.name).lower(), str(p.initials).lower())]
+        exact = [p for p in people if name.lower() == str(p.name).lower()]
         if len(exact) != 1:
             seen = ', '.join(f'{p.name} ({p.initials}, id {p.id})' for p in people) or 'nobody'
-            raise LookupError(f'{name!r} does not name exactly one person; the ELN found: {seen}. Use user_ids.')
+            raise LookupError(f'{name!r} does not name exactly one person; the ELN found: {seen} (its name '
+                              'search returns only the first few people whose names start with it). Use user_ids.')
         found.append(exact[0].id)
     return [i for i in dict.fromkeys(found) if i is not None]
 
@@ -125,10 +136,23 @@ def check_profile_saved(profile: Profile, key: str, value: Any) -> dict[str, Any
     :raises ValueError: if the stored value does not hold what was sent.
     """
     stored = profile.data.get(key)
-    if not _contains(stored, value):
+    held = _layout_contains(stored, value) if key == 'layout' or key.startswith('layout_') else _contains(stored, value)
+    if not held:
         raise ValueError(f'The ELN did not store profile data {key!r} as sent (it keeps {stored!r}); only the '
                          'keys named in the tool description are stored.')
     return {'setting': 'profile_data', 'key': key, 'value': plain(stored)}
+
+
+def _layout_contains(stored: Any, sent: Any) -> bool:
+    """Whether a layout was stored. The ELN renumbers a layout when it is read (visible entries 1..n, hidden ones
+    -1..-n), so only the entries and whether each is visible are compared, not the positions."""
+    if not isinstance(sent, dict) or not isinstance(stored, dict):
+        return _contains(stored, sent)
+
+    def visible(v: Any) -> bool:
+        return isinstance(v, (int, float)) and v > 0
+
+    return all(k in stored and visible(stored[k]) == visible(v) for k, v in sent.items())
 
 
 def _contains(stored: Any, sent: Any) -> bool:
@@ -220,3 +244,20 @@ def find_personal(tt: TextTemplates, template_id: int) -> TextTemplate:
 def template_data(text: str | None = None, ops: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """The ``data`` of a template: a Quill delta from the ops, or one plain-text insert."""
     return {'ops': list(ops) if ops is not None else [{'insert': text or ''}]}
+
+
+def change_members(group: Any, members: list[int], how: str) -> None:
+    """Remove (``'remove'``), promote (``'promote'``) or demote (``'demote'``) each member, one request each.
+
+    :raises RuntimeError: when one fails, naming the members already changed (those stay changed) and the
+        error of the one that failed.
+    """
+    calls = {'remove': group.remove_user_by_id, 'promote': group.promote_admin, 'demote': group.demote_admin}
+    done: list[int] = []
+    for member in members:
+        try:
+            calls[how](member)
+        except Exception as e:
+            raise RuntimeError(f'Changing member {member} failed ({e}); already changed ({how}): '
+                               f'{done or "none"}.') from e
+        done.append(member)

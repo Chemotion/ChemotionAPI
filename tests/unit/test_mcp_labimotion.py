@@ -126,3 +126,13 @@ def test_segment_and_dataset_rows_carry_their_extras():
     assert seg['element_klass'] == 'sample' and 'ols_term_id' not in seg
     (ds,) = data.klass_rows(INSTANCE, 'dataset')
     assert ds['ols_term_id'] == 'CHMO:1' and 'element_klass' not in ds
+
+
+def test_a_release_copy_that_does_not_parse_does_not_fail_the_listing():
+    class Broken(SimpleNamespace):
+        @property
+        def release(self):
+            raise KeyError('old template')
+
+    klass = Broken(**{k: v for k, v in vars(_klass(9, 'Old', 'old')).items() if k != 'release'})
+    assert data.klass_row('element', klass)['released'] is True
