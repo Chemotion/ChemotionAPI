@@ -5,7 +5,7 @@
   },
   {
     "name": "add_elements_to_collection",
-    "description": "Add existing samples, reactions or research plans to a collection, as dragging them onto it in the UI does."
+    "description": "Add existing records (samples, reactions, research plans, wellplates, screens, device descriptions, cell lines, macromolecule samples or generic elements) to a collection, as dragging them onto it in the UI does."
   },
   {
     "name": "add_literature",
@@ -53,7 +53,7 @@
   },
   {
     "name": "create_report",
-    "description": "Generate a report of samples and reactions as a Word file, made in the background and listed by list_reports."
+    "description": "Generate a report of samples and reactions (a Word file, or a spreadsheet for the reaction-list templates), made in the background and listed by list_reports."
   },
   {
     "name": "create_research_plan",
@@ -145,7 +145,7 @@
   },
   {
     "name": "get_safety_data",
-    "description": "Get the safety data the ELN itself stores for samples, from the Chemicals tab (signal word, GHS pictograms, H and P statements, SDS files, physical properties)."
+    "description": "Get the safety data the ELN itself stores for samples, from the Chemicals tab (GHS pictograms, H and P statements, SDS files, physical properties)."
   },
   {
     "name": "get_sample",
@@ -185,7 +185,7 @@
   },
   {
     "name": "list_reports",
-    "description": "List the user's generated reports, newest first."
+    "description": "List the user's generated reports, newest first, and optionally download a ready one to a local path."
   },
   {
     "name": "list_table_layouts",
@@ -249,7 +249,7 @@
   },
   {
     "name": "search_text",
-    "description": "Find where something was written in free text."
+    "description": "Find samples and reactions whose text fields (names, labels, descriptions, private notes, conditions) contain a phrase, and say which field matched."
   },
   {
     "name": "split_elements",

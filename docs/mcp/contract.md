@@ -49,12 +49,15 @@ Tool(
   bound arrays (`maxItems`) and use `enum` for operation selectors (`action: "add" | "change" |
   "delete"`). Ids are integers `>= 1`.
 - **`effect`**: `read` changes nothing in the ELN. `write` changes records. `destructive` deletes,
-  removes, transfers, or changes something the web UI cannot undo. A destructive tool has a
-  required input `confirm` with `const: true`, so a call without it fails validation.
+  removes, transfers, or changes something the web UI cannot undo. A tool's class is that of its
+  worst action. A destructive tool has an input `confirm` with `const: true`, required for every
+  destructive action: at the top level when all its actions are destructive, else through
+  `if`/`then` on the action selector. A call without it fails validation.
 - **`calls`** lists the receivers and methods as `Class.method` of `chemotion_api`. The tests check
   each against the client's real signatures on the same commit (M7.2).
 - **Description**: one or two sentences from `min_tools.json`, then what `result` holds and, for
-  write and destructive tools, the effect. A tool that writes in several calls says that a failure
+  write and destructive tools, the effect. Descriptions in `min_tools.json` are the source; a tool
+  may add to them but not contradict them. A tool that writes in several calls says that a failure
   part-way leaves what was already written.
 
 ## A snippet
@@ -82,8 +85,10 @@ result = …
   templates name, placed after the header.
 - **Effects are explicit**: every save, delete or transfer is a visible call; nothing happens
   through a property setter the reader could miss without a following `save()`.
-- **Values**: `result` is what the client returns (an element object, a list, a dict). Where a tool
-  promises particular fields, `result` is a dict built from the client's attributes.
+- **Values**: a read tool's `result` is plain JSON-compatible data (dict, list, str, number, bool,
+  None), built with the helpers of `chemotion_api/mcp/data.py` (no SDK import), so the caller can
+  print or serialise it. A write tool's `result` is a small dict naming what it wrote (ids, short
+  labels). Helper functions are call targets like client methods (`data.element_summary`).
 - **Files**: a path argument is a path in the caller's Python environment. Tools that produce files
   write them to a path argument, or return bytes in `result`; each such tool says which.
 
