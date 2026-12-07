@@ -182,3 +182,8 @@ def test_cli_without_the_sdk_says_how_to_install():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr
     assert out.stdout.startswith("1 ") and "chemotion-api[mcp]" in out.stdout
+
+
+def test_oversized_int_is_an_invalid_argument():
+    with pytest.raises(InvalidArguments, match="get_reaction"):
+        catalog.call("get_reaction", {"id": 10 ** 5000})

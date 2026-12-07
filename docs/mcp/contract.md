@@ -93,7 +93,7 @@ result = …
 - **Values**: a read tool's `result` is plain JSON-compatible data (dict, list, str, number, bool,
   None; the one exception is file content a tool returns as bytes, see Files), built with the helpers of `chemotion_api/mcp/data/` (no SDK import), so the caller can
   print or serialise it. A write tool's `result` is a small dict naming what it wrote (ids, short
-  labels). Helper functions are call targets like client methods (`data.element_summary`).
+  labels). Helper functions are call targets like client methods (`common.element_summary`).
 - **Files**: a path argument is a path in the caller's Python environment. Tools that produce files
   write them to a path argument, or return bytes in `result`; each such tool says which.
 

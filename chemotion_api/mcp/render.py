@@ -59,7 +59,10 @@ def lit(value: Any) -> str:
     :raises ValueError: for any other value, or if the round trip does not reproduce it
     """
     _check(value)
-    text = repr(value)
+    try:
+        text = repr(value)
+    except ValueError as e:  # an int with more digits than sys.get_int_max_str_digits() allows
+        raise ValueError(f"cannot render the value: {e}") from e
     try:
         back = ast.literal_eval(text)
     except (ValueError, SyntaxError, RecursionError, MemoryError) as e:

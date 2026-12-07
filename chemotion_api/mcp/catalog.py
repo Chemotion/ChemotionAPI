@@ -137,7 +137,12 @@ def call(name: str, arguments: dict[str, Any] | None) -> str:
         raise UnknownTool(f"Unknown tool {name!r}")
     args = {} if arguments is None else arguments
     validate(tool, args)
-    return tool.render(args).source()
+    try:
+        snippet = tool.render(args)
+    except ValueError as e:
+        # lit() refuses a value it cannot render (an int beyond sys.get_int_max_str_digits(), say)
+        raise InvalidArguments(f"Invalid arguments for {tool.name}: {e}") from e
+    return snippet.source()
 
 
 def call_targets(source: str) -> set[str]:
