@@ -19,7 +19,7 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 | M2 Collections, records, search and annotations | `mcp/collections-and-records` | Done | Pending |
 | M3 Samples, reactions and experiment records | `mcp/experiment-records` | Done | Pending |
 | M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Planned | Pending |
-| M5 LabIMotion and account | `mcp/labimotion-and-account` | Planned | Pending |
+| M5 LabIMotion and account | `mcp/labimotion-and-account` | Done | Pending |
 | M6 Operation discovery | `mcp/operation-discovery` | Planned | Pending |
 | M7 Coverage verification and local release | `mcp/local-release` | Planned | Pending |
 | M8 Extended coverage | `mcp/extended-coverage` | Planned | Pending |
@@ -126,8 +126,10 @@ Notes from the implementation: moving a sample to another well is a swap with an
 
 ### Work packages
 
-- M5.1 Implement `list_element_klasses` and cover LabIMotion element, segment, and dataset templates. Include documented field and layer authoring, validation, revisions, releases, hub operations, generic variations, MTT requests, and ontology lookup.
-- M5.2 Implement `get_account`, `update_account_settings`, `edit_affiliations`, `edit_group`, `list_notifications`, `update_notifications`, `list_text_templates`, and `edit_text_template`. Cover documented profile, personal templates, structure editor settings, account security, and inventory settings.
+- M5.1 Implement `list_element_klasses` and cover LabIMotion element, segment, and dataset templates. Include documented field and layer authoring, validation, revisions, releases, hub operations, generic variations, MTT requests, and ontology lookup. (done)
+- M5.2 Implement `get_account`, `update_account_settings`, `edit_affiliations`, `edit_group`, `list_notifications`, `update_notifications`, `list_text_templates`, and `edit_text_template`. Cover documented profile, personal templates, structure editor settings, account security, and inventory settings. (done)
+
+Notes from the implementation: M5.1 has one minimum tool, `list_element_klasses`; the template authoring methods the client has (klass creation and upload, layers and fields, save/validate/release, revisions, the Hub, ontology terms, MTT, generic variations) have no minimum tool and are candidates for M8. Listing notifications lets the ELN mark silent and channel-type-5 messages as read. Group abbreviations are 2–5 characters.
 
 **Acceptance criteria**
 - As M2; template tests create their klasses and remove them afterwards.

@@ -585,6 +585,13 @@ instance.api_tokens() / .create_api_token(otp, name=None, expires_in_days=30) / 
 instance.set_short_label_counter(type, value) / .set_reaction_short_label(prefix, count)
 instance.text_templates(): .predefined_names() / .predefined(name) / .personal() /
     .create_personal(name, ops) / .update_personal(t) / .delete_personal(t) / .toolbar(type) / .set_toolbar(type, groups)
+instance.get_user().add_affiliation(organization, country=None, department=None, group=None, from_=None, to=None) -> Affiliation   # months 'YYYY-MM'
+instance.get_user().update_affiliation(aff_or_id, organization=.., country=.., department=.., group=.., from_=.., to=..)  # left out = kept, None clears (not the period)
+instance.get_user().delete_affiliation(aff_or_id)
+instance.get_user().get_groups() -> [Group(.users, .admins: [{'id','name','initials','type'}])]
+instance.notifications(is_ack=0) -> [dict]   # 0 unread, 1 read, 2 archived, 9 all, newest first; the ELN marks silent ones read when listing
+instance.notification_channels() -> [{'id','subject','msg_template','subscribed'}]   # subscribed None on ELN 4.0.2 (its channels_user route fails)
+instance.acknowledge_notifications(ids, archive=False) / .set_channel_subscription(channel_id, subscribe)   # a duplicate (un)subscribe is a server error
 instance.scifinder_credential() / .scifinder_search(structure, search_for, structure_type)   # provider failure: ConnectionError
 instance.simulate_nmr(mol) / .predict_products(smiles) / .predict_reactants(smiles)
 instance.compute_tasks() / .submit_compute_task(sample); ComputeTask.check() / .revoke() / .delete()
