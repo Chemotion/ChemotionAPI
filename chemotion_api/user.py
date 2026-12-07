@@ -573,11 +573,11 @@ class Admin(Person):
         json_contnet['type'] = json_contnet.get('type', 'admin')
         return super().populate(json_contnet)
 
-    def fetchUsers(self) -> list[Person]:
+    def fetchUsers(self) -> list[User]:
         """Load every account (``GET /api/v1/admin/users``) into :attr:`users`, :attr:`admins`,
         :attr:`devices` and :attr:`groups` by type, and return them all.
 
-        Until 402.0.2 this called ``/api/v1/admin_user/listUsers/all.json``, a route ELN 4.0.x does not
+        Earlier releases called ``/api/v1/admin_user/listUsers/all.json``, a route ELN 4.0.x does not
         have (404).
         """
         res = self._session.get('/api/v1/admin/users')
@@ -590,7 +590,7 @@ class Admin(Person):
         self.devices: list[Device] = []
         self.groups: list[Group] = []
         self.admins: list[Admin] = []
-        everyone: list[Person] = []
+        everyone: list[User] = []
         for u_data in res.json()['users']:
             user = self.factor_user(self._session, u_data)
             everyone.append(user)
@@ -664,9 +664,16 @@ class Admin(Person):
         }
         url = "/api/v1/admin/users/"
         res = self._session.post(url, data=data)
+        if res.status_code == 401:
+            raise PermissionError('Only admins can create accounts.')
+        if res.status_code != 201:
+            raise ConnectionError(f'{res.status_code} -> {res.text}')
         # A rejected account comes back 201 as well, with an `error` body.
-        body = res.json() if res.content else {}
-        if res.status_code != 201 or (isinstance(body, dict) and 'error' in body):
+        try:
+            body = res.json() if res.content else {}
+        except ValueError:
+            body = {}
+        if isinstance(body, dict) and 'error' in body:
             raise ConnectionError(f'{res.status_code} -> {res.text}')
         # The ELN answers without the account. Find its id by name, pick it by the (unique) abbreviation
         # and load the full record, which has the email the name search leaves out.

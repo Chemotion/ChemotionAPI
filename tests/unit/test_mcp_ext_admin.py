@@ -360,3 +360,11 @@ def test_predefined_template_must_exist():
     tt = SimpleNamespace(predefined=lambda name: None)
     with pytest.raises(LookupError, match='nope'):
         data.predefined_template(tt, 'nope')  # type: ignore[arg-type]
+
+
+def test_user_row_has_the_email_and_split_name():
+    """create_person now returns the loaded account, so the result carries its email and split name."""
+    user = SimpleNamespace(id=4, name='Temp User', first_name='Temp', last_name='User', name_abbreviation='TU',
+                           email='t@u.example', user_type='Person')
+    assert data.user_row(user) == {'id': 4, 'name': 'Temp User', 'first_name': 'Temp', 'last_name': 'User',
+                                   'name_abbreviation': 'TU', 'email': 't@u.example', 'type': 'Person'}

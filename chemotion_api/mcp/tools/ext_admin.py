@@ -560,7 +560,7 @@ TOOLS = [
         "Administer user accounts. `action` find (`name`, optional `types` and `limit`: accounts of any kind whose "
         "name matches; `result` is `[{id, name, initials, type}]`), create (`first_name`, `last_name`, "
         "`name_abbreviation`, `password` of 8+ characters, `email`: a person account; `result` is `{id, name, "
-        "name_abbreviation, type}`; the password stands in the snippet), update (`id`, `fields` among email, first_name, last_name, name_abbreviation, type, "
+        "first_name, last_name, name_abbreviation, email, type}`; the password stands in the snippet), update (`id`, `fields` among email, first_name, last_name, name_abbreviation, type, "
         "allocated_space, account_active, enable, confirm_user, reconfirm_user; `result` is the account as "
         "stored), lock and unlock (`id`: sets `enable` off or on), delete (`id`, the account's `name_abbreviation` "
         "as a check, `confirm: true`: soft-deletes the account), restore (`name_abbreviation`, optional `user_id` when several deleted accounts share it: brings "

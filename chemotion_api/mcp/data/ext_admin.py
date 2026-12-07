@@ -28,9 +28,10 @@ def admin_user(instance: Instance) -> Admin:
 
 
 def user_row(user: User) -> dict[str, Any]:
-    """``{'id', 'name', 'name_abbreviation', 'type'}`` of a user object as the name search returns it (the
-    search does not return the e-mail address or the split name)."""
-    return {'id': user.id, 'name': user.name, 'name_abbreviation': user.name_abbreviation, 'type': user.user_type}
+    """``{'id', 'name', 'first_name', 'last_name', 'name_abbreviation', 'email', 'type'}`` of a loaded account
+    (as :meth:`Admin.create_person` returns it)."""
+    return {'id': user.id, 'name': user.name, 'first_name': user.first_name, 'last_name': user.last_name,
+            'name_abbreviation': user.name_abbreviation, 'email': user.email, 'type': user.user_type}
 
 
 def user_record(record: Any) -> dict[str, Any]:
