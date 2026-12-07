@@ -176,7 +176,8 @@ def test_import_without_the_sdk():
 
 def test_cli_without_the_sdk_says_how_to_install():
     code = (
-        "import sys; sys.modules['mcp'] = None\n"
+        # Without the extra, the SDK's dependency anyio is missing as well.
+        "import sys; sys.modules['mcp'] = None; sys.modules['anyio'] = None\n"
         "from click.testing import CliRunner\n"
         "from chemotion_api.__main__ import cli\n"
         "r = CliRunner().invoke(cli, ['mcp'])\n"
@@ -185,3 +186,31 @@ def test_cli_without_the_sdk_says_how_to_install():
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr
     assert out.stdout.startswith("1 ") and "chemotion-api[mcp]" in out.stdout
+
+
+def test_oversized_int_is_an_invalid_argument():
+    with pytest.raises(InvalidArguments, match="get_reaction"):
+        catalog.call("get_reaction", {"id": 10 ** 5000})
+
+
+def test_template_bug_is_not_reported_as_invalid_arguments():
+    def bad(args):
+        return Snippet("probe", "read").add_import("requests")
+    with pytest.raises(ValueError, match="import not allowed") as info:
+        catalog.build_registry([make_tool(render=bad)])["probe"].render({"id": 1})
+    assert not isinstance(info.value, InvalidArguments)
+
+
+def test_deeply_nested_value_is_unrenderable():
+    from chemotion_api.mcp.render import UnrenderableValue
+    deep: list = []
+    node = deep
+    for _ in range(5000):
+        node.append([])
+        node = node[0]
+    try:
+        lit(deep)
+    except UnrenderableValue:
+        pass
+    else:
+        raise AssertionError("expected UnrenderableValue")
