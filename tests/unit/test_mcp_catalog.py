@@ -1,0 +1,158 @@
+"""Offline tests of chemotion_api.mcp.catalog: registry rules, validation, rendering."""
+import copy
+import subprocess
+import sys
+
+import pytest
+
+from chemotion_api.mcp import catalog
+from chemotion_api.mcp.catalog import InvalidArguments, Tool, UnknownTool
+from chemotion_api.mcp.render import Snippet, lit
+from chemotion_api.mcp.tools.reactions import TOOLS as REACTION_TOOLS
+
+
+def _render(args):
+    return Snippet("probe", "read").assign("result", f"instance.get_reaction({lit(args['id'])})")
+
+
+def make_tool(**kw):
+    fields = dict(
+        name="probe", description="d",
+        input_schema={"type": "object", "properties": {"id": {"type": "integer", "minimum": 1, "description": "x"}},
+                      "required": ["id"], "additionalProperties": False},
+        effect="read", work_package="M0", calls=("Instance.get_reaction",), render=_render)
+    fields.update(kw)
+    return Tool(**fields)
+
+
+def test_registry_discovers_get_reaction():
+    reg = catalog.registry()
+    assert "get_reaction" in reg
+    assert reg["get_reaction"].work_package == "M1.3"
+    assert reg["get_reaction"].calls == ("Instance.get_reaction",)
+
+
+def test_registry_rejects_duplicate_names():
+    with pytest.raises(ValueError, match="duplicate"):
+        catalog.build_registry([make_tool(), make_tool()])
+
+
+def test_registry_rejects_open_schema():
+    schema = copy.deepcopy(make_tool().input_schema)
+    del schema["additionalProperties"]
+    with pytest.raises(ValueError, match="additionalProperties"):
+        catalog.build_registry([make_tool(input_schema=schema)])
+    schema["additionalProperties"] = True
+    with pytest.raises(ValueError, match="additionalProperties"):
+        catalog.build_registry([make_tool(input_schema=schema)])
+
+
+def test_registry_rejects_property_without_description():
+    schema = copy.deepcopy(make_tool().input_schema)
+    del schema["properties"]["id"]["description"]
+    with pytest.raises(ValueError, match="description"):
+        catalog.build_registry([make_tool(input_schema=schema)])
+
+
+def _destructive_schema(confirm):
+    props = {"id": {"type": "integer", "minimum": 1, "description": "x"}}
+    required = ["id"]
+    if confirm is not None:
+        props["confirm"] = confirm
+        required.append("confirm")
+    return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
+
+
+def test_destructive_requires_confirm_const_true():
+    ok = {"const": True, "description": "must be true"}
+    catalog.build_registry([make_tool(effect="destructive", input_schema=_destructive_schema(ok))])
+    for bad in (None, {"type": "boolean", "description": "x"}, {"const": False, "description": "x"}):
+        with pytest.raises(ValueError, match="confirm"):
+            catalog.build_registry([make_tool(effect="destructive", input_schema=_destructive_schema(bad))])
+    # confirm present but not required
+    schema = _destructive_schema(ok)
+    schema["required"] = ["id"]
+    with pytest.raises(ValueError, match="confirm"):
+        catalog.build_registry([make_tool(effect="destructive", input_schema=schema)])
+
+
+@pytest.mark.parametrize("kw", [{"effect": "delete"}, {"calls": ()}, {"calls": ("get_reaction",)},
+                                {"name": "bad name"}, {"description": " "}])
+def test_registry_rejects_malformed_tools(kw):
+    with pytest.raises(ValueError):
+        catalog.build_registry([make_tool(**kw)])
+
+
+def test_call_renders_get_reaction():
+    assert catalog.call("get_reaction", {"id": 42}).split("\n")[1:] == ["result = instance.get_reaction(42)", ""]
+
+
+def test_call_is_deterministic():
+    assert catalog.call("get_reaction", {"id": 7}) == catalog.call("get_reaction", {"id": 7})
+
+
+@pytest.mark.parametrize("args, expected", [
+    ({}, "id' is a required property (rule: required)"),
+    ({"id": 0}, "id: 0 is less than the minimum of 1 (rule: minimum)"),
+    ({"id": "1"}, "id: '1' is not of type 'integer' (rule: type)"),
+    ({"id": 1.5}, "(rule: type)"),
+    ({"id": True}, "(rule: type)"),
+    ({"id": 1, "extra": 1}, "('extra' was unexpected) (rule: additionalProperties)"),
+    ({"id": None}, "(rule: type)"),
+    ([], "(rule: type)"),
+])
+def test_invalid_arguments_name_the_rule(args, expected):
+    with pytest.raises(InvalidArguments) as e:
+        catalog.call("get_reaction", args)
+    assert expected in str(e.value)
+    assert "get_reaction" in str(e.value)
+
+
+def test_unknown_tool():
+    with pytest.raises(UnknownTool):
+        catalog.call("no_such_tool", {})
+
+
+def test_call_targets_and_undeclared():
+    src = catalog.call("get_reaction", {"id": 1})
+    assert catalog.call_targets(src) == {"get_reaction"}
+    tool = catalog.registry()["get_reaction"]
+    assert catalog.undeclared_calls(tool, src) == set()
+    assert catalog.undeclared_calls(tool, "x = instance.get_reaction(1)\nx.save()\nos.system('a')") == {"save", "system"}
+
+
+def test_every_registered_tool_declares_its_calls():
+    # Valid sample arguments for each registered tool: extend as tools are added.
+    samples = {"get_reaction": {"id": 1}}
+    for name, tool in catalog.registry().items():
+        src = catalog.call(name, samples[name])
+        assert catalog.undeclared_calls(tool, src) == set(), name
+
+
+def test_reaction_module_exports_tools():
+    assert [t.name for t in REACTION_TOOLS] == ["get_reaction"]
+
+
+def test_import_without_the_sdk():
+    code = (
+        "import sys; sys.modules['mcp'] = None\n"
+        "import chemotion_api, chemotion_api.mcp.catalog as c\n"
+        "assert 'get_reaction' in c.registry()\n"
+        "try:\n    import chemotion_api.mcp.server\nexcept ImportError:\n    print('ok')\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "ok"
+
+
+def test_cli_without_the_sdk_says_how_to_install():
+    code = (
+        "import sys; sys.modules['mcp'] = None\n"
+        "from click.testing import CliRunner\n"
+        "from chemotion_api.__main__ import cli\n"
+        "r = CliRunner().invoke(cli, ['mcp'])\n"
+        "print(r.exit_code, r.output)\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.startswith("1 ") and "chemotion-api[mcp]" in out.stdout

@@ -125,6 +125,38 @@ instances (useful for development and testing):
 chemotion_api --help    # scaffold, start/stop, configure ports, back up local instances
 ```
 
+## MCP server
+
+`chemotion_api mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io) server on
+stdio. Its tools take JSON arguments and return **Python source**, not data: the server never
+contacts the ELN or runs anything. You run the returned snippet in a scope where `instance` is an
+authenticated `chemotion_api.Instance`; it leaves its value in `result`.
+
+```bash
+pip install 'chemotion-api[mcp]'
+chemotion_api mcp
+```
+
+Client configuration (Claude Code `.mcp.json`, Claude Desktop and most other clients use the same shape):
+
+```json
+{
+  "mcpServers": {
+    "chemotion-api": { "command": "chemotion_api", "args": ["mcp"] }
+  }
+}
+```
+
+Example: `get_reaction` with `{"id": 42}` returns
+
+```python
+# chemotion_api 402.0.1-rc.1 · get_reaction (read)
+result = instance.get_reaction(42)
+```
+
+The snippet format and tool rules are in [`docs/mcp/contract.md`](docs/mcp/contract.md); the
+roadmap is [`MCP_MILESTONES.md`](MCP_MILESTONES.md).
+
 ## Documentation
 
 Sphinx documentation (API reference + guides) lives in [docs/](./docs). Read the Docs builds it

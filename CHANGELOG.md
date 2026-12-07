@@ -3,6 +3,17 @@
 The version scheme tracks the server: `401.x.y` ↔ ELN 4.0.x (from 4.0.1; 401.1.2 is tested
 against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 
+## Unreleased
+
+### MCP server (M1)
+
+- `chemotion_api mcp` starts a stdio MCP server (optional extra `chemotion-api[mcp]`, MCP Python SDK
+  2.x). Its tools return Python source to run with an authenticated `instance`; the server never
+  contacts the ELN. Importing `chemotion_api` does not need the SDK.
+- `chemotion_api.mcp.render.lit()` encodes user values as checked Python literals; the tool catalog
+  (`chemotion_api.mcp.catalog`) validates arguments against closed JSON schemas.
+- First tool: `get_reaction`.
+
 ## 403.0.1-rc.1 — `chemotion/main` rebuilt on the 401.1.2 line
 
 `chemotion/main`, the line for unreleased ELN `main`, now carries everything on `main` up to

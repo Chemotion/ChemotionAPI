@@ -15,7 +15,7 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 | Milestone | Branch | State | PR |
 |---|---|---|---|
 | M0 Decisions, coverage inventory and snippet contract | `mcp/coverage-contract` | Planned | Pending |
-| M1 Local Python server and safe source rendering | `mcp/stdio-server` | Planned | Pending |
+| M1 Local Python server and safe source rendering | `mcp/stdio-server` | In progress | Pending |
 | M2 Collections, records, search and annotations | `mcp/collections-and-records` | Planned | Pending |
 | M3 Samples, reactions and experiment records | `mcp/experiment-records` | Planned | Pending |
 | M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Planned | Pending |
@@ -60,11 +60,11 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 
 ### Work packages
 
-- M1.1 Create the `chemotion_api mcp` stdio entry point with the official MCP Python SDK. Importing `chemotion_api` without the `mcp` extra must keep working. Register named tools with JSON input schemas, return one text content block containing Python source, and send diagnostics to stderr.
-- M1.2 Render Python from fixed templates and encode user data as Python literals. Cover quotes, multiline strings, Unicode, nested lists and objects, numbers, booleans, and nulls. Keep identifiers, imports, and call targets under server control. Never build source by formatting user strings into code: encode values (for example with `repr` on validated JSON types) and check every rendered literal with `ast.literal_eval` and every snippet with `ast.parse`.
-- M1.3 Add a first vertical slice using `get_reaction`: emit `result = instance.get_reaction(...)` after validating the reaction ID. Verify tool discovery and the returned snippet through a local MCP client. (`get_sample` fails on ELN 4.0.2, see issue #71; it follows in M3.1.)
-- M1.4 Add tests for schema validation, deterministic output, and code-like input that must stay inside a literal. Verify the server works without ELN credentials or network access, and that rendering never executes or imports user input.
-- M1.5 Run the slice's snippet against the test stack (`just stack-reset`, or `just stack-p2d` for an unreleased ELN) and check its result. This sets up the live check M7.4 extends to every tool.
+- M1.1 Create the `chemotion_api mcp` stdio entry point with the official MCP Python SDK. Importing `chemotion_api` without the `mcp` extra must keep working. Register named tools with JSON input schemas, return one text content block containing Python source, and send diagnostics to stderr. (done)
+- M1.2 Render Python from fixed templates and encode user data as Python literals. Cover quotes, multiline strings, Unicode, nested lists and objects, numbers, booleans, and nulls. Keep identifiers, imports, and call targets under server control. Never build source by formatting user strings into code: encode values (for example with `repr` on validated JSON types) and check every rendered literal with `ast.literal_eval` and every snippet with `ast.parse`. (done)
+- M1.3 Add a first vertical slice using `get_reaction`: emit `result = instance.get_reaction(...)` after validating the reaction ID. Verify tool discovery and the returned snippet through a local MCP client. (`get_sample` fails on ELN 4.0.2, see issue #71; it follows in M3.1.) (done)
+- M1.4 Add tests for schema validation, deterministic output, and code-like input that must stay inside a literal. Verify the server works without ELN credentials or network access, and that rendering never executes or imports user input. (done)
+- M1.5 Run the slice's snippet against the test stack (`just stack-reset`, or `just stack-p2d` for an unreleased ELN) and check its result. This sets up the live check M7.4 extends to every tool. (done)
 
 **Acceptance criteria**
 - `get_reaction` is listed and callable through a local MCP client, and its snippet returns the reaction from the test stack.
