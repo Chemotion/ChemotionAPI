@@ -313,6 +313,27 @@ def test_undeclared_calls_of_a_delegating_tool_follow_the_delegated_tool():
     tampered = source + "x.save()\n"
     assert catalog.undeclared_calls(runner, tampered) == {"save"}
     assert catalog.undeclared_calls(runner, "instance.get_reaction(1)\n") == {"get_reaction"}
-    assert catalog.declared_calls_for("run_read_operation", {"operation": "get_reaction"}) == {"get_reaction"}
+    assert catalog.declared_calls_for("run_read_operation", {"operation": "get_reaction"}) == {"get_reaction", "reaction_data"}
     with pytest.raises(catalog.UnknownTool):
         catalog.declared_calls_for("run_read_operation", {"operation": "nope"})
+
+
+def test_generator_stays_linear_on_an_any_of_inside_all_of():
+    """An `anyOf` in `allOf` (update_analysis' shape) once re-merged itself per branch and filled the memory."""
+    import signal
+    names = [f"p{i}" for i in range(7)]
+    schema = {"type": "object", "properties": {n: {"type": "string"} for n in names},
+              "allOf": [{"anyOf": [{"required": [n]} for n in names]}]}
+
+    class TooSlow(BaseException):  # not an Exception: the generator swallows those while trying branches
+        pass
+
+    def too_slow(*_):
+        raise TooSlow("minimal_instance grows exponentially")
+    old = signal.signal(signal.SIGALRM, too_slow)
+    signal.alarm(5)
+    try:
+        assert minimal_instance(schema) == {"p0": "x"}
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)

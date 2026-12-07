@@ -26,7 +26,8 @@ _FORMATS = {
     "email": "a@example.org",
     "uri": "https://example.org/x",
 }
-_CANDIDATE_STRINGS = ("x", "a", "1", "A", "x1", "a_b", "1.0", "doc.pdf", "10.1000/x", "C", "CCO")
+_CANDIDATE_STRINGS = ("x", "a", "1", "A", "x1", "a_b", "1.0", "doc.pdf", "10.1000/x", "C", "CCO", "64-17-5",
+                      "2026-01-01", "https://example.org/x")
 
 
 def _string_for(schema: dict[str, Any], valid: Any) -> str:
@@ -66,7 +67,11 @@ def _merge(schema: dict[str, Any]) -> dict[str, Any]:
         part = {k: v for k, v in _merge(part).items() if k != "allOf"}
         for key, value in part.items():
             if key == "properties":
-                merged["properties"] = {**merged.get("properties", {}), **value}
+                props = dict(merged.get("properties", {}))
+                for name, spec in value.items():  # combine a property's specs, `{minItems: 1}` keeps `type: array`
+                    old = props.get(name)
+                    props[name] = {**old, **spec} if isinstance(old, dict) and isinstance(spec, dict) else spec
+                merged["properties"] = props
             elif key == "required":
                 merged["required"] = [*merged.get("required", []), *value]
             elif key in ("if", "then", "else"):
@@ -86,6 +91,10 @@ def _gen(schema: dict[str, Any]) -> Any:
     for key in ("oneOf", "anyOf"):
         if key in schema:
             base = {k: v for k, v in schema.items() if k != key}
+            # _merge lifted this oneOf/anyOf out of `allOf`; drop it there too, or every branch would merge it
+            # in again and the recursion grows exponentially (it once filled the machine's memory)
+            if "allOf" in base:
+                base["allOf"] = [p for p in base["allOf"] if not (isinstance(p, dict) and key in p)]
             for branch in schema[key]:
                 try:
                     candidate = _gen({**base, **branch} if "type" not in base else _merge({"allOf": [base, branch]}))
@@ -105,6 +114,8 @@ def _gen(schema: dict[str, Any]) -> Any:
             return int(schema["minimum"])
         return int(schema["exclusiveMinimum"]) + 1 if "exclusiveMinimum" in schema else 0
     if kind == "number":
+        if "exclusiveMinimum" in schema:
+            return float(schema["exclusiveMinimum"]) + 1
         return float(schema.get("minimum", 0))
     if kind == "boolean":
         return False
@@ -145,7 +156,9 @@ def _gen_object(schema: dict[str, Any]) -> dict[str, Any]:
         merged = dict(props.get(name, {}))
         for cond in conditions:
             for branch in ("then", "else"):
-                merged.update(_merge(cond.get(branch, {})).get("properties", {}).get(name, {}))
+                spec = _merge(cond.get(branch, {})).get("properties", {}).get(name, {})
+                if isinstance(spec, dict):  # a boolean sub-schema (`true`) adds nothing
+                    merged.update(spec)
         return merged
 
     last: Exception | None = None
@@ -161,6 +174,9 @@ def _gen_object(schema: dict[str, Any]) -> dict[str, Any]:
                         added = True
             if not added:
                 break
+        extra = schema.get("additionalProperties", True)
+        while len(out) < schema.get("minProperties", 0) and extra is not False:
+            out[f"x{len(out)}"] = _gen(extra) if isinstance(extra, dict) else "x"
         if validator.is_valid(out):
             return out
         last = next(iter(validator.iter_errors(out)))

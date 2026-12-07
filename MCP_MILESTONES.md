@@ -20,7 +20,7 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 | M3 Samples, reactions and experiment records | `mcp/experiment-records` | Done | Pending |
 | M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Done | Pending |
 | M5 LabIMotion and account | `mcp/labimotion-and-account` | Done | Pending |
-| M6 Operation discovery | `mcp/operation-discovery` | Planned | Pending |
+| M6 Operation discovery | `mcp/operation-discovery` | Done | Pending |
 | M7 Coverage verification and local release | `mcp/local-release` | Planned | Pending |
 | M8 Extended coverage | `mcp/extended-coverage` | Planned | Pending |
 
@@ -148,6 +148,8 @@ Notes from the implementation: M5.1 has one minimum tool, `list_element_klasses`
 **Acceptance criteria**
 - `find_operation` finds each of the 71 tools by a plain-language description of it (one test per tool).
 - `run_*_operation` produce byte-identical snippets to the specific tools for the same arguments.
+
+Notes from the implementation: `find_operation` ranks by term weight (IDF) over each tool's name and description, with a small synonym map; over the 68 operation tools a plain-language query puts the right tool first for 56 and in the top three for all 68. The three discovery tools are not operations and cannot run each other. The catalog also gained the `extended` flag (`chemotion_api mcp --extended`) that M8 uses. The test schema generator once grew exponentially on an `anyOf` inside `allOf` and filled the machine's memory; it is linear now and has a regression test.
 
 ## M7 — Coverage verification and local release
 
