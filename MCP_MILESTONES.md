@@ -18,7 +18,7 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 | M1 Local Python server and safe source rendering | `mcp/stdio-server` | Done | Pending |
 | M2 Collections, records, search and annotations | `mcp/collections-and-records` | Done | Pending |
 | M3 Samples, reactions and experiment records | `mcp/experiment-records` | Done | Pending |
-| M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Planned | Pending |
+| M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Done | Pending |
 | M5 LabIMotion and account | `mcp/labimotion-and-account` | Planned | Pending |
 | M6 Operation discovery | `mcp/operation-discovery` | Planned | Pending |
 | M7 Coverage verification and local release | `mcp/local-release` | Planned | Pending |
@@ -112,10 +112,12 @@ Notes from the implementation: moving a sample to another well is a swap with an
 
 ### Work packages
 
-- M4.1 Implement `get_analyses`, `create_analysis`, `update_analysis`, `delete_analysis`, `attach_files`, and `record_files`. Cover dataset methods, the inbox, attachment previews, and annotations. Treat file paths as paths in the caller's Python environment.
-- M4.2 Implement `get_spectrum`, `get_safety_data`, and `save_safety_sheet`. Cover documented ChemSpectra operations, chemical inventory, and safety-sheet lookup, download, and attachment.
-- M4.3 Implement `preview_import`, `create_report`, and `list_reports`. Cover report archives, polling, and converter profiles. `preview_import` writes nothing, and a queued report is distinct from a ready one.
-- M4.4 Implement `check_entries` and `summarize_work`, with the client additions M0.5 specified. Document selection rules, which fields and time ranges are checked, and what the snippet assigns to `result`.
+- M4.1 Implement `get_analyses`, `create_analysis`, `update_analysis`, `delete_analysis`, `attach_files`, and `record_files`. Cover dataset methods, the inbox, attachment previews, and annotations. Treat file paths as paths in the caller's Python environment. (done)
+- M4.2 Implement `get_spectrum`, `get_safety_data`, and `save_safety_sheet`. Cover documented ChemSpectra operations, chemical inventory, and safety-sheet lookup, download, and attachment. (done)
+- M4.3 Implement `preview_import`, `create_report`, and `list_reports`. Cover report archives, polling, and converter profiles. `preview_import` writes nothing, and a queued report is distinct from a ready one. (done)
+- M4.4 Implement `check_entries` and `summarize_work`, with the client additions M0.5 specified. Document selection rules, which fields and time ranges are checked, and what the snippet assigns to `result`. (done)
+
+Notes from the implementation: `record_files` covers the types whose Attachments tab the ELN lists (wellplate, research plan, device description, macromolecule sample, generic elements); the inbox has no minimum tool (assigning an inbox file creates a new analysis); `save_safety_sheet` from a vendor needs the product found by the ELN's vendor lookup, which has no tool; `preview_import` cannot know what the server resolves (structures, CAS); a report is queued and `list_reports` downloads it once it is ready.
 
 **Acceptance criteria**
 - As M2; files a snippet writes land at the path the caller gave.

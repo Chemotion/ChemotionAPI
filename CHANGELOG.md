@@ -47,6 +47,18 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
   `chemotion_api.variations` (design, analysis and series tables of reaction variations), which
   raises `UnsupportedVariationsFormat` on the uuid variations format of newer ELN branches.
 
+### MCP server (M4): analyses, files, reports and lab data
+
+- Tools `get_analyses`, `create_analysis`, `update_analysis`, `delete_analysis`, `attach_files`,
+  `record_files`, `get_spectrum`, `get_safety_data`, `save_safety_sheet`, `preview_import`,
+  `create_report`, `list_reports`, `check_entries`, `summarize_work`.
+- `AbstractElement.delete_dataset()`, `Analyses.spectrum_info()` (what the ELN stores about a
+  spectrum, without ChemSpectra processing).
+- `chemotion_api.imports.preview_sample_file()`: a local parse of an SDF, MOL, CSV or XLSX sample
+  file with the ELN importer's row rules; writes nothing.
+- `Instance.check_entries()` and `Instance.summarize_work()` (`chemotion_api.notebook`);
+  `ElementSet.load_elements(filter_created_at=)`.
+
 ## 403.0.1-rc.1 — `chemotion/main` rebuilt on the 401.1.2 line
 
 `chemotion/main`, the line for unreleased ELN `main`, now carries everything on `main` up to
