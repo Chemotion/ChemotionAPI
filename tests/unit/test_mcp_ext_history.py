@@ -102,3 +102,13 @@ def test_version_helpers():
     deleted = [SimpleNamespace(element_type="sample", id=5), SimpleNamespace(element_type="sample", id=6)]
     result = ext_history.delete_result(SimpleNamespace(id=3), deleted, kept)
     assert result["deleted"] == [{"type": "sample", "id": 6}] and result["kept"][0]["id"] == 5
+
+
+def test_find_version_refuses_fields_it_cannot_revert():
+    """A revert once echoed every requested field although the ELN reverted only the known ones."""
+    ok = SimpleNamespace(name="name", is_revertible=True)
+    fixed = SimpleNamespace(name="inchikey", is_revertible=False)
+    version = SimpleNamespace(id=3, changes=[SimpleNamespace(fields={"name": ok, "inchikey": fixed})])
+    assert ext_history.find_version([version], 3, ["name"]) is version
+    with pytest.raises(ValueError, match="cannot revert nmae, inchikey .*Nothing was reverted"):
+        ext_history.find_version([version], 3, ["name", "nmae", "inchikey"])

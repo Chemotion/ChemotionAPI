@@ -24,7 +24,7 @@ def render_record_history(args: dict[str, Any]) -> Snippet:
             "(the ELN applies it completely or not at all and records it as a new change).")
     s = Snippet("record_history", "destructive", text).add_import("chemotion_api.mcp.data", "elements", "ext_history")
     s.assign("record", f"elements.get(instance, {lit(args['type'])}, {lit(args['id'])})")
-    s.assign("version", f"ext_history.find_version(record.versions(), {lit(args['version_id'])})")
+    s.assign("version", f"ext_history.find_version(record.versions(), {lit(args['version_id'])}, {lit(fields)})")
     s.add(f"version.revert({lit(fields)})")
     return s.assign("result", f"ext_history.reverted(record, {lit(args['version_id'])}, {lit(fields)})")
 

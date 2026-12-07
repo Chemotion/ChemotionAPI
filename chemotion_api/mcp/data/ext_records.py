@@ -77,7 +77,9 @@ def add_materials(instance: Instance, collection: AbstractEditableCollection | N
     :return: ``(role, material)`` of each added material, in order
     :raises ValueError: for a new sample without a collection, or a value the client refuses
     """
-    added: list[tuple[str, Sample]] = []
+    for entry in entries:
+        _check_reference_role(entry["role"], entry)
+    done: list[tuple[str, Sample, dict[str, Any]]] = []
     for entry in entries:
         role = entry["role"]
         materials = getattr(reaction, role)
@@ -95,17 +97,36 @@ def add_materials(instance: Instance, collection: AbstractEditableCollection | N
             sample = new_sample(collection, entry)
             materials.append_no_split(sample)
             material = materials[-1]
-        _link_fields(reaction, material, entry)
-        added.append((role, material))
-    return added
+        done.append((role, material, entry))
+    _link_fields(reaction, done)
+    return [(role, material) for role, material, _ in done]
 
 
-def _link_fields(reaction: Reaction, material: Sample, entry: dict[str, Any]) -> None:
-    for key in ("equivalent", "waste"):
-        if key in entry:
-            material.properties[key] = entry[key]
-    if entry.get("reference"):
-        reaction.reference_sample = material
+#: The roles a reaction's reference material can have (the ELN's reference is a starting material or reactant).
+_REFERENCE_ROLES = ("starting_materials", "reactants")
+
+
+def _check_reference_role(role: str, entry: dict[str, Any]) -> None:
+    if entry.get("reference") and role not in _REFERENCE_ROLES:
+        raise ValueError(f"Only a starting material or reactant can be the reference, not one of {role}. "
+                         "Nothing was changed.")
+
+
+def _link_fields(reaction: Reaction, done: list[tuple[str, Sample, dict[str, Any]]]) -> None:
+    """Set the reference first, then equivalents and waste flags, so that every equivalent is relative to
+    the reference the call leaves, whatever the order of the entries."""
+    for _, material, entry in done:
+        if entry.get("reference"):
+            reaction.reference_sample = material
+        elif "reference" in entry and reaction.reference_sample is material:
+            reaction.reference_sample = None
+    for _, material, entry in done:
+        if "equivalent" in entry and reaction.reference_sample is None:
+            raise ValueError("An equivalent is relative to the reaction's reference material, and the reaction "
+                             "has none: make a starting material or reactant the reference.")
+        for key in ("equivalent", "waste"):
+            if key in entry:
+                material.properties[key] = entry[key]
 
 
 def update_materials(reaction: Reaction, updates: list[dict[str, Any]]) -> list[tuple[str, Sample]]:
@@ -120,19 +141,35 @@ def update_materials(reaction: Reaction, updates: list[dict[str, Any]]) -> list[
         if match is None:
             raise ValueError(f"Sample {update['sample_id']} is no material of reaction {reaction.id}. "
                              "Nothing was changed.")
+        _check_reference_role(match[0], update)
         found.append((match[0], match[1], update))
     for _, material, update in found:
         samples.apply_fields(material, update.get("fields"), update.get("amount"), None)
-        _link_fields(reaction, material, update)
+    _link_fields(reaction, found)
     return [(role, material) for role, material, _ in found]
 
 
+def _saved_material(reaction: Reaction, role: str, material: Sample) -> Sample:
+    """The reaction's material, as reloaded, that ``material`` became: the same id, else (a sample new
+    with this save) the same place in the list."""
+    current = list(getattr(reaction, role))
+    if material.id is not None:
+        found = next((s for s in current if s.id == material.id), None)
+        if found is not None:
+            return found
+    position = material.properties.get("position")
+    return next((s for s in current if s.properties.get("position") == position), material)
+
+
 def materials_result(reaction: Reaction, touched: list[tuple[str, Sample]]) -> dict[str, Any]:
-    """The result of the reaction tools: the reaction and the touched materials (after the save)."""
+    """The result of the reaction tools: the reaction and the touched materials, read from the reaction
+    reloaded after the save (a save does not give the material objects made before it their new ids)."""
+    reaction.load()
+    saved = [(role, _saved_material(reaction, role, s)) for role, s in touched]
     return {"id": reaction.id, "short_label": reaction.short_label, "name": reaction.name,
             "materials": [{"id": s.id, "short_label": s.properties["short_label"], "role": role,
                            "amount": plain(s.get_amount()), "equivalent": s.properties["equivalent"]}
-                          for role, s in touched]}
+                          for role, s in saved]}
 
 
 def set_reaction_fields(reaction: Reaction, fields: dict[str, Any] | None) -> None:
@@ -146,9 +183,13 @@ def locate_record(instance: Instance, record: Any, with_measurements: bool = Fal
     """Where a saved record lives: its web URL, a collection it is in and, for a sample, its measurements.
 
     :return: ``{'type', 'id', 'url', 'collection': {'id', 'path', 'label'}, 'measurements'?}``
-    :raises KeyError: if the collection cannot be found
+    :raises KeyError: if the collection cannot be found (also when the record's first collection is not one
+        of your own, e.g. a record shared with you)
     """
-    collection = instance.get_collection_of_element(record)
+    try:
+        collection = instance.get_collection_of_element(record)
+    except IndexError:
+        raise KeyError(f"{record.element_type} {record.id} is in none of your own collections.") from None
     data: dict[str, Any] = {"type": record.element_type, "id": record.id, "url": record.url(collection.id),
                             "collection": {"id": collection.id, "path": collection.get_path(),
                                            "label": collection.label}}

@@ -34,15 +34,22 @@ def history(versions: list[Version], limit: int) -> dict[str, Any]:
     return {"total": len(versions), "versions": [version_row(v) for v in versions[:limit]]}
 
 
-def find_version(versions: list[Version], version_id: int) -> Version:
-    """The history entry with this id.
+def find_version(versions: list[Version], version_id: int, fields: list[str] | None = None) -> Version:
+    """The history entry with this id; with ``fields``, each must be a revertible field of it.
 
     :raises LookupError: naming the ids the history has
+    :raises ValueError: naming a field the version cannot revert (nothing is reverted then)
     """
     found = next((v for v in versions if v.id == version_id), None)
     if found is None:
         have = ", ".join(str(v.id) for v in versions) or "none"
         raise LookupError(f"The history has no version {version_id} (it has: {have}).")
+    if fields:
+        revertible = {f.name for c in found.changes for f in c.fields.values() if f.is_revertible}
+        unknown = [f for f in fields if f not in revertible]
+        if unknown:
+            raise ValueError(f"Version {version_id} cannot revert {', '.join(unknown)} (revertible: "
+                             f"{', '.join(sorted(revertible)) or 'none'}). Nothing was reverted.")
     return found
 
 

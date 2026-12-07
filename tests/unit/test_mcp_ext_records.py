@@ -120,3 +120,32 @@ def test_list_solvents_and_locate():
     rejects("locate_record", {"type": "generic", "id": 3})
     rejects("locate_record", {"type": "vessel", "id": 3})
     rejects("locate_record", {"type": "sample"})
+
+
+def test_locate_record_outside_own_collections_is_a_key_error():
+    """A record whose collection is not the user's own once failed with a bare IndexError."""
+    from types import SimpleNamespace
+
+    from chemotion_api.mcp.data import ext_records
+
+    def not_own(record):
+        raise IndexError("list index out of range")
+    instance = SimpleNamespace(get_collection_of_element=not_own)
+    with pytest.raises(KeyError, match="none of your own collections"):
+        ext_records.locate_record(instance, SimpleNamespace(element_type="sample", id=5))
+
+
+def test_reference_only_for_starting_materials_and_reactants():
+    """A product made the reference once cleared the reaction's real reference."""
+    from chemotion_api.mcp.data import ext_records
+    with pytest.raises(ValueError, match="Only a starting material or reactant"):
+        ext_records.update_materials(_FakeReaction(), [{"sample_id": 2, "reference": True}])
+
+
+class _FakeReaction:
+    id = 1
+    starting_materials = [type("S", (), {"id": 1, "properties": {}})()]
+    reactants: list = []
+    products = [type("S", (), {"id": 2, "properties": {}})()]
+    solvents: list = []
+    purification_solvents: list = []

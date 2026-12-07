@@ -14,6 +14,7 @@ from chemotion_api.collection import AbstractCollection, CollectionSharePermissi
 from chemotion_api.mcp.data import analyses
 from chemotion_api.mcp.data.common import plain
 from chemotion_api.user import Person, User
+from chemotion_api.utils import safe_join
 
 
 def free_path(path: str, overwrite: bool = False) -> str:
@@ -99,8 +100,9 @@ def download(attachment: Any, directory: str, overwrite: bool = False) -> dict[s
 
     :raises FileExistsError: if that file exists and ``overwrite`` is false
     """
-    target = os.path.join(directory, os.path.basename(str(attachment["filename"])))
     if os.path.isdir(directory):
+        # The same name save_file writes to (it strips and sanitizes the stored name).
+        target = str(safe_join(directory, attachment["filename"]))
         free_path(target, overwrite)
     saved = attachment.save_file(directory)
     return {"id": attachment.get("id"), "filename": attachment.get("filename"), **written(saved)}

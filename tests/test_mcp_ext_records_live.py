@@ -107,6 +107,31 @@ def test_create_reaction_and_edit_materials(col):
                                              'materials': [{'role': 'reactants', 'smiles': 'C'}]}, instance)
 
 
+def test_reaction_materials_regressions(col):
+    """Review fixes: new materials report their saved ids, an equivalent before the reference entry is
+    relative to it, `reference: false` clears the reference, and a product cannot become the reference."""
+    instance, c = col
+    created = run_tool('create_reaction', {
+        'collection_id': c.id, 'fields': {'name': 'm8 order'},
+        'materials': [
+            {'role': 'reactants', 'smiles': 'CCC', 'equivalent': 2.0},
+            {'role': 'starting_materials', 'smiles': 'CCO', 'amount': {'value': 1.0, 'unit': 'g'}, 'reference': True},
+            {'role': 'products', 'smiles': 'CC=O'}]}, instance)
+    ids = [m['id'] for m in created['materials']]
+    assert all(isinstance(i, int) for i in ids)
+    reaction = instance.get_reaction(created['id'])
+    assert [reaction.reactants[0].id, reaction.starting_materials[0].id, reaction.products[0].id] == ids
+    assert reaction.reference_sample.id == ids[1]
+    assert reaction.reactants[0].properties['equivalent'] == 2.0
+    with pytest.raises(ValueError, match='Only a starting material or reactant'):
+        run_tool('edit_reaction_materials', {'reaction_id': created['id'], 'action': 'update',
+                                             'updates': [{'sample_id': ids[2], 'reference': True}]}, instance)
+    assert instance.get_reaction(created['id']).reference_sample.id == ids[1]
+    run_tool('edit_reaction_materials', {'reaction_id': created['id'], 'action': 'update',
+                                         'updates': [{'sample_id': ids[1], 'reference': False}]}, instance)
+    assert instance.get_reaction(created['id']).reference_sample is None
+
+
 def test_locate_record(col):
     instance, c = col
     sample = run_tool('create_samples', {'collection_id': c.id, 'samples': [{'smiles': 'C'}]}, instance)['samples'][0]

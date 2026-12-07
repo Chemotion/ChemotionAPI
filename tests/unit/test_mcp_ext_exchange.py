@@ -148,3 +148,15 @@ def test_helpers(tmp_path):
     assert ext_exchange.import_result(ImportResult("success", "ok"))["ok"] is True
     assert ext_exchange.import_result(None)["level"] is None
     assert ext_exchange.permission("PassOwnership").value == 5
+
+
+def test_download_checks_the_name_save_file_writes(tmp_path):
+    """The overwrite check once looked at ' data.csv' while save_file wrote (and overwrote) 'data.csv'."""
+    (tmp_path / "data.csv").write_text("keep")
+
+    class Stored(dict):
+        def save_file(self, directory):
+            raise AssertionError("the existing file was overwritten")
+    with pytest.raises(FileExistsError):
+        ext_exchange.download(Stored(id=1, filename=" data.csv"), str(tmp_path))
+    assert (tmp_path / "data.csv").read_text() == "keep"
