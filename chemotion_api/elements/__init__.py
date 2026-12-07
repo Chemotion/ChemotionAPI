@@ -202,7 +202,8 @@ class ElementSet(list):
         return self
 
     def load_elements(self, per_page: int | None = None, updated_to_date: datetime | None = None,
-                      updated_from_date: datetime | None = None, product_only: bool = False):
+                      updated_from_date: datetime | None = None, product_only: bool = False,
+                      filter_created_at: bool = False):
         """
         Load the current page of elements from the server into this ElementSet.
 
@@ -213,6 +214,7 @@ class ElementSet(list):
         :param updated_to_date: only fetch elements updated before this date/time
         :param updated_from_date: only fetch elements updated after this date/time
         :param product_only: if True only samples which are products in a reaction are returned
+        :param filter_created_at: if True the two dates filter on the creation time instead of the update time
 
         :raises ValueError: if no collection_id is set on this ElementSet
         :raises RequestException: if the server responds with a non-200 status code
@@ -226,13 +228,14 @@ class ElementSet(list):
             'updated_to_date': updated_to_date,
             'updated_from_date': updated_from_date,
             'product_only': product_only,
+            'filter_created_at': filter_created_at,
             'per_page': per_page,
         }
 
         segments = GenericSegments(self._session)
         payload = {'page': self.page,
                    'per_page': self._per_page,
-                   'filter_created_at': False,
+                   'filter_created_at': filter_created_at,
                    'product_only': product_only,
                    'el_type': self._element_type['name']}
 
