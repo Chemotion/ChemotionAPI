@@ -14,14 +14,14 @@ Each milestone is developed on its branch and merged into `feature/mcp` through 
 
 | Milestone | Branch | State | PR |
 |---|---|---|---|
-| M0 Decisions, coverage inventory and snippet contract | `mcp/coverage-contract` | Done | Pending |
-| M1 Local Python server and safe source rendering | `mcp/stdio-server` | Done | Pending |
-| M2 Collections, records, search and annotations | `mcp/collections-and-records` | Done | Pending |
-| M3 Samples, reactions and experiment records | `mcp/experiment-records` | Done | Pending |
-| M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Done | Pending |
-| M5 LabIMotion and account | `mcp/labimotion-and-account` | Done | Pending |
-| M6 Operation discovery | `mcp/operation-discovery` | Done | Pending |
-| M7 Coverage verification and local release | `mcp/local-release` | Planned | Pending |
+| M0 Decisions, coverage inventory and snippet contract | `mcp/coverage-contract` | Done | #79 |
+| M1 Local Python server and safe source rendering | `mcp/stdio-server` | Done | #80 |
+| M2 Collections, records, search and annotations | `mcp/collections-and-records` | Done | #81 |
+| M3 Samples, reactions and experiment records | `mcp/experiment-records` | Done | #82 |
+| M4 Analyses, files, reports and lab data | `mcp/files-and-lab-data` | Done | #84 |
+| M5 LabIMotion and account | `mcp/labimotion-and-account` | Done | #83 |
+| M6 Operation discovery | `mcp/operation-discovery` | Done | #85 |
+| M7 Coverage verification and local release | `mcp/local-release` | Done | Pending |
 | M8 Extended coverage | `mcp/extended-coverage` | Planned | Pending |
 
 ## Decisions
@@ -166,6 +166,8 @@ Notes from the implementation: `find_operation` ranks by term weight (IDF) over 
 **Acceptance criteria**
 - The tool listing equals the minimum list on every supported line, minus the tools M0.4 leaves out of a line; every tool has a passing offline and live test, or a documented exception.
 - A caller can find and install the server that matches their `chemotion_api` release.
+
+Notes from the implementation: `tests/unit/test_mcp_coverage.py` compares the active tools with `min_tools.json` and scans `tests/test_mcp_*_live.py` for each tool name. Every one of the 71 tools has a live test, so the exception list is empty; two live tests skip on the test stack for lack of an environment (`get_collection_graph`, where the sample explorer is off, and the DOI branch of `add_literature`, which needs the internet) and a few account tests skip when the seeded second user or counter is missing. The same file resolves every `calls` entry (a `<module>.function` entry may name a module of `chemotion_api` as well as of `mcp/data`: `imports.preview_sample_file`), renders each tool from a minimal valid argument set (the two runners with one read and one write operation as stand-ins), and binds each direct `instance.<method>(...)` call to the signature of `Instance`; other receivers are checked by name only. `test_mcp_server.py` covers stdio discovery, schema errors and text-only replies for the plain and the `--extended` server. The wheel was built with `uv build`, installed with the `mcp` extra into a clean venv, and `chemotion_api mcp` listed 71 tools and answered a call. M7.4 ran on the 4.0.2 stack only (2026-12-07, `feature/mcp` after M6: 127 passed, 2 skipped, 0 failed); the p2d stack (ComPlat `main`) was not run, because it needs the ports of the 4.0.2 stack, so that run is still open.
 
 ## M8 — Extended coverage
 

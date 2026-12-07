@@ -134,8 +134,15 @@ authenticated `chemotion_api.Instance`; it leaves its value in `result`.
 
 ```bash
 pip install 'chemotion-api[mcp]'
-chemotion_api mcp
+chemotion_api mcp              # the 71 minimum tools
+chemotion_api mcp --extended   # also the extended tools (none yet)
 ```
+
+Supported versions: this is the 4.0.x line, tested against ELN 4.0.2 (version scheme in
+[`CHANGELOG.md`](CHANGELOG.md)). Install the release that matches your ELN; each release publishes the
+wheel with the `mcp` extra (Python 3.14, MCP SDK 2.x). From a checkout, `uv build` writes the sdist
+and wheel to `dist/`, and `pip install 'chemotion_api[mcp] @ file:///path/to/chemotion_api-<version>-py3-none-any.whl'`
+installs it.
 
 Client configuration (Claude Code `.mcp.json`, Claude Desktop and most other clients use the same shape):
 
@@ -152,6 +159,19 @@ Example: `get_reaction` with `{"id": 42}` returns
 ```python
 # chemotion_api 402.0.1-rc.1 · get_reaction (read)
 result = instance.get_reaction(42)
+```
+
+To run a returned snippet, pass an authenticated `Instance` (see [Quickstart](#quickstart)) as `instance`
+and read `result`:
+
+```python
+from chemotion_api import Instance
+
+with Instance("https://chemotion.dept.uni.de", token="chemtoken_...") as instance:
+    source = '''result = instance.get_reaction(42)'''  # the text a tool returned
+    scope = {"instance": instance}
+    exec(source, scope)
+    print(scope["result"])
 ```
 
 The snippet format and tool rules are in [`docs/mcp/contract.md`](docs/mcp/contract.md); the
