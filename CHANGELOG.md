@@ -13,6 +13,8 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 - `Admin.create_person()` returned the record of the name search: no email, and the full name as
   the first name. It now loads the new account by id. A rejected account (the ELN answers `201`
   with an `error`) raises `ConnectionError`.
+- `User.populate()` let the combined `name` overwrite `first_name` when the ELN sent `name` after
+  `first_name`. The split names now win, whatever the key order.
 
 ### MCP server (M1)
 

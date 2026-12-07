@@ -114,3 +114,14 @@ def test_fetch_users_reads_the_admin_route():
     everyone = admin.fetchUsers()
     assert session.calls[0][1] == '/api/v1/admin/users'
     assert [len(x) for x in (everyone, admin.admins, admin.users, admin.devices, admin.groups)] == [4, 1, 1, 1, 1]
+
+
+def test_populate_keeps_the_split_name_whatever_the_key_order():
+    """``name`` ("first last") once overwrote ``first_name`` when it came after it."""
+    from chemotion_api.user import Person
+    for data in ({'first_name': 'Temp', 'last_name': 'User', 'name': 'Temp User'},
+                 {'name': 'Temp User', 'first_name': 'Temp', 'last_name': 'User'}):
+        person = Person(None).populate(dict(data, type='Person'))
+        assert (person.first_name, person.name) == ('Temp', 'Temp User')
+    group = Group(None).populate({'name': 'Lab', 'type': 'Group'})
+    assert group.first_name == 'Lab'
