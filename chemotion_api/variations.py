@@ -195,6 +195,10 @@ def edit_rows(reaction: Reaction, edits: list[dict[str, Any]]) -> dict[str, list
     unknown = sorted({e['row_id'] for e in edits} - rows.keys())
     if unknown:
         raise ValueError(f'Reaction {reaction.id} has no variation rows {unknown}. Nothing was changed.')
+    ids = [e['row_id'] for e in edits]
+    doubled = sorted({i for i in ids if ids.count(i) > 1})
+    if doubled:
+        raise ValueError(f'Rows {doubled} are edited more than once; give one edit per row. Nothing was changed.')
     done: dict[str, list[int]] = {'updated': [], 'deleted': []}
     for edit in edits:
         action = edit.get('action')
@@ -324,13 +328,16 @@ def analyze(reaction: Reaction, product_id: int | None = None) -> dict[str, Any]
     if product_id is not None and product_id not in products:
         raise ValueError(f'Sample {product_id} is not a product of reaction {reaction.id}.')
     chosen = product_id
+    if chosen is None:
+        # The first product, in the reaction's order, that has a yield in any row; so every row is
+        # ranked by the same product, and a product without amounts listed first does not hide the others.
+        with_yield = {m['sample_id'] for row in rows for m in row['materials']
+                      if m['role'] == 'products' and m.get('yield_percent') is not None}
+        chosen = next((i for i in products if i in with_yield), None)
     for row in rows:
-        row_products = [m for m in row['materials'] if m['role'] == 'products']
-        pick = next((m for m in row_products if chosen is None or m['sample_id'] == chosen), None)
+        pick = next((m for m in row['materials'] if m['role'] == 'products' and m['sample_id'] == chosen), None)
         row['yield_percent'] = None if pick is None else pick.get('yield_percent')
         row['capped'] = bool(pick and pick.get('capped'))
-        if chosen is None and pick is not None and pick['yield_percent'] is not None:
-            chosen = pick['sample_id']
     scored = [r for r in rows if r['yield_percent'] is not None]
     summary = None
     if scored:

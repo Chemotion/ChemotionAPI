@@ -25,6 +25,18 @@ def position(text: str) -> tuple[int, str]:
     return int(match.group(2)) - 1, match.group(1).upper()
 
 
+def _well(plate: Wellplate, text: str) -> Well:
+    """The well at ``text`` (``'B3'``).
+
+    :raises ValueError: if ``text`` is no position, or one outside the plate
+    """
+    x, row = position(text)
+    try:
+        return plate.well(x, row)
+    except IndexError as e:
+        raise ValueError(f"{text!r} is outside the wellplate: {e}") from None
+
+
 def _well_data(well: Well) -> dict[str, Any]:
     sample = well.sample
     return {"position": well.position, "x": well.x, "row": well.row,
@@ -68,14 +80,15 @@ def assign(instance: Instance, plate: Wellplate, assignments: list[dict[str, Any
     """
     done = []
     for item in assignments:
-        x, row = position(item["position"])
-        well = plate.well(x, row)
+        well = _well(plate, item["position"])
+        x, row = well.x, well.row
         if "sample_id" in item:
             if well.sample is not None:
                 raise ValueError(f"Well {well.position} already holds a sample; remove it first.")
             well.sample = instance.get_sample(item["sample_id"])
         if "swap_with" in item:
-            plate.move_well((x, row), position(item["swap_with"]))
+            other = _well(plate, item["swap_with"])
+            plate.move_well((x, row), (other.x, other.row))
         for key in ("label", "additive", "color_code"):
             if key in item:
                 setattr(well, key, item[key])
@@ -93,11 +106,11 @@ def remove_samples(plate: Wellplate, positions: list[str]) -> list[dict[str, Any
     """
     removed = []
     for text in positions:
-        x, row = position(text)
-        sample = plate.wells[x][row]
+        well = _well(plate, text)
+        sample = well.sample
         if sample is not None:
-            removed.append({"position": plate.well(x, row).position, "sample_id": sample.id})
-            plate.wells[x][row] = None
+            removed.append({"position": well.position, "sample_id": sample.id})
+            plate.wells[well.x][well.row] = None
     return removed
 
 

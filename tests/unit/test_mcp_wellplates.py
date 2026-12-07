@@ -183,3 +183,11 @@ def test_edit_screen_adds_once_removes_and_replaces_the_graph():
     assert links == {'wellplate_ids': [2, 3], 'research_plan_ids': [6]}
     assert screen.wellplate_ids == [2, 3]
     assert screen.properties['component_graph_data'] == {'nodes': [{'id': 'n'}], 'edges': []}
+
+
+def test_positions_outside_the_plate_are_value_errors():
+    plate = _plate(titles=['T'])
+    with pytest.raises(ValueError):
+        data.remove_samples(plate, ['Z1'])
+    with pytest.raises(ValueError):
+        data.assign(SimpleNamespace(), plate, [{'position': 'A9', 'label': 'x'}])

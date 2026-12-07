@@ -76,7 +76,7 @@ def test_assign_remove_and_swap(instance_with_collection):
     # occupied well, and a position outside the plate, are refused before anything is saved
     with pytest.raises(ValueError, match='already holds'):
         run_tool('assign_wells', {'id': plate['id'], 'assignments': [{'position': 'A1', 'sample_id': a.id}]}, instance)
-    with pytest.raises(IndexError):
+    with pytest.raises(ValueError, match="outside the wellplate"):
         run_tool('assign_wells', {'id': plate['id'], 'assignments': [{'position': 'A13', 'label': 'x'}]}, instance)
     # exchange two samples, no new samples are made
     run_tool('assign_wells', {'id': plate['id'], 'assignments': [{'position': 'A1', 'swap_with': 'B2'}]}, instance)

@@ -1224,11 +1224,14 @@ class Reaction(AbstractElement):
             mat_samples = {}
             for reaction_elm_names in ['starting_materials', 'reactants', 'products', 'solvents']:
                 mat_samples[reaction_elm_names] = self.properties[reaction_elm_names]
-            self._variations = Variations(self.analyses, **mat_samples,
-                                          vessel_size=lambda: self.properties.get('vessel_size'),
-                                          segment_klasses=self._variation_segment_klasses)
+            variations = Variations(self.analyses, **mat_samples,
+                                    vessel_size=lambda: self.properties.get('vessel_size'),
+                                    segment_klasses=self._variation_segment_klasses)
             # offline-reconstructed reactions carry no 'variations' key at all
-            self._variations.populate(self.json_data.get('variations') or {})
+            variations.populate(self.json_data.get('variations') or {})
+            # Kept only once populated: a failed parse (UnsupportedVariationsFormat, ...) must not leave
+            # a partial list that save() would then write over the server's variations.
+            self._variations = variations
 
         return self._variations
 
@@ -1418,10 +1421,13 @@ class Reaction(AbstractElement):
         if unit == QuantityUnit.from_string(stored['unit']):
             return float(value / stored['value'])
         current = material.mol
-        wanted = calculate_quantity(
-            value, unit, QuantityUnit.Mole, material.molecule.get('molecular_weight'),
-            material.properties['purity'], density=material.properties['density'] or 0,
-            molarity=material.properties['molarity']['value'] or 0)
+        try:
+            wanted = calculate_quantity(
+                value, unit, QuantityUnit.Mole, material.molecule.get('molecular_weight'),
+                material.properties['purity'] or 1.0, density=material.properties['density'] or 0,
+                molarity=material.properties['molarity']['value'] or 0)
+        except KeyError:            # no molecular weight to convert with
+            wanted = float('nan')
         if not current or wanted != wanted:
             raise ValueError(f'The amount of sample {material.id} cannot be converted to {target["unit"]}: it '
                              f'needs a molecular weight, and a density or molarity for litres.')

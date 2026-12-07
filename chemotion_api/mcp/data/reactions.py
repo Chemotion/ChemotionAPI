@@ -60,7 +60,9 @@ def reaction_data(reaction: Reaction) -> dict[str, Any]:
     data["reference_sample_id"] = None if reference is None else reference.id
     for role in ROLES:
         data[role] = [material_data(s, role) for s in getattr(reaction, role)]
-    data["variations"] = len(reaction.variations)
+    # Counted from the stored rows: parsing them (reaction.variations) fails for the diff-list format of
+    # newer ELNs and for materials without a molecule, and a plain read must not.
+    data["variations"] = len((reaction.json_data or {}).get("variations") or [])
     return data
 
 

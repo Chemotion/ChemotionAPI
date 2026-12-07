@@ -284,3 +284,38 @@ def test_the_diff_list_format_of_newer_elns_gives_a_clear_error():
                                                        'purification_solvents': [], 'variations': [uuid_row]})
     with pytest.raises(UnsupportedVariationsFormat, match='diff-list format.*4.0.x'):
         reaction.variations
+
+
+# --- review fixes of PR 82 -------------------------------------------------------------------------
+
+def test_a_failed_variations_parse_leaves_no_empty_variations_behind():
+    # A caught UnsupportedVariationsFormat must not leave an empty Variations object that the next
+    # save would send as variations=[] (wiping the newer-format rows on the server).
+    from chemotion_api.elements.reaction import Reaction
+    uuid_row = {'id': '3f1c8f6e-0000-4000-8000-000000000000', 'idx': 1, 'group': [1, 0], 'analyses': [],
+                'notes': '', 'data': {}}
+    reaction = Reaction(SEGMENTS, SESSION, json_data={'id': 1, 'type': 'reaction', 'name': '', 'starting_materials': [],
+                                                       'reactants': [], 'products': [], 'solvents': [],
+                                                       'purification_solvents': [], 'variations': [uuid_row]})
+    with pytest.raises(UnsupportedVariationsFormat):
+        reaction.variations
+    assert reaction._variations is None
+
+
+def test_get_reaction_data_counts_newer_format_rows_without_parsing_them():
+    from chemotion_api.elements.reaction import Reaction
+    from chemotion_api.mcp.data.reactions import reaction_data
+    uuid_row = {'id': '3f1c8f6e-0000-4000-8000-000000000000', 'idx': 1, 'group': [1, 0], 'analyses': [],
+                'notes': '', 'data': {}}
+    reaction = Reaction(SEGMENTS, SESSION, json_data={'id': 1, 'type': 'reaction', 'name': '', 'starting_materials': [],
+                                                       'reactants': [], 'products': [], 'solvents': [],
+                                                       'purification_solvents': [], 'variations': [uuid_row]})
+    assert reaction_data(reaction)['variations'] == 1
+
+
+def test_edit_rows_refuses_a_row_edited_twice():
+    reaction = _screened()
+    with pytest.raises(ValueError, match=r'\[3\] are edited more than once'):
+        variations.edit_rows(reaction, [{'row_id': 3, 'action': 'delete'},
+                                        {'row_id': 3, 'action': 'set', 'temperature': 80}])
+    assert [v.id for v in reaction.variations] == [1, 2, 3]

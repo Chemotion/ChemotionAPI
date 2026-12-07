@@ -327,14 +327,25 @@ class Wellplate(AbstractElement):
         y = labels.index(row.upper()) + 1
         self._ensure_loaded()
         wells = self.json_data.setdefault('wells', [])
-        for record in wells:
-            position = record.get('position') or {}
-            if position.get('x') == x + 1 and position.get('y') == y:
-                return record
+        # An index by position, rebuilt when the list is replaced or grows: every Well property looks its
+        # record up, so a linear scan per lookup made reading a large plate quadratic.
+        cached = getattr(self, '_well_index', None)
+        if cached is None or cached[0] is not wells or cached[1] != len(wells):
+            index: dict[tuple, dict] = {}
+            for item in wells:
+                position = item.get('position') or {} if isinstance(item, dict) else {}
+                index.setdefault((position.get('x'), position.get('y')), item)
+            cached = (wells, len(wells), index)
+            self._well_index = cached
+        record = cached[2].get((x + 1, y))
+        if record is not None:
+            return record
         record = {'id': str(uuid.uuid4()), 'is_new': True, 'type': 'well', 'position': {'x': x + 1, 'y': y},
                   'readouts': [{'value': '', 'unit': ''} for _ in self.readout_titles], 'sample': None,
                   'additive': None, 'color_code': None, 'label': DEFAULT_WELL_LABEL}
         wells.append(record)
+        cached[2][(x + 1, y)] = record
+        self._well_index = (wells, len(wells), cached[2])
         return record
 
     def well(self, x: int, row: str) -> Well:
