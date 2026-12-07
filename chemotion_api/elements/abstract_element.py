@@ -31,7 +31,7 @@ from chemotion_api.generic_segments import GenericSegments
 from chemotion_api.utils.segment_fields import SegmentField, iter_fields
 from chemotion_api.utils import safe_join, add_to_dict, parse_generic_object_json, AttrAccessMixin, \
     clean_generic_object_json, merge_dicts, snake_to_camel_case, fixeddict_serializer, PropertyDict, \
-    release_select_options
+    release_select_options, quill_to_text
 
 import logging
 
@@ -266,6 +266,48 @@ class Analyses(AttrAccessMixin, dict):
             raise ConnectionError(f'{res.status_code} -> {res.text}')
 
         return res.content
+
+    #: File extensions of JCAMP-DX spectra.
+    _JCAMP_EXTENSIONS = ('.jdx', '.dx', '.jcamp', '.jcm')
+
+    def spectrum_info(self, include_files: bool = False, dataset_id: int | str | None = None) -> dict:
+        """
+        What the ELN holds about this analysis' spectrum, read from the data already loaded; this
+        calls no ChemSpectra service and processes nothing (use :meth:`Instance.spectra
+        <chemotion_api.Instance.spectra>` for that).
+
+        :param include_files: also download the JCAMP files (``GET /api/v1/attachments/:id``) and put
+            their bytes under ``'content'``.
+        :param dataset_id: only this dataset.
+        :return: ``{'analysis_id', 'name', 'kind', 'status', 'content', 'datasets'}``; ``content`` is the
+            analysis text (the peak list or summary of the spectra editor, as plain text); each dataset is
+            ``{'id', 'name', 'description', 'attachments'}`` and each attachment ``{'id', 'filename',
+            'aasm_state', 'content_type', 'filesize', 'thumb', 'is_jcamp', 'is_peak', 'is_edited'}``
+            (``is_peak``: the peak file ChemSpectra writes, ``is_edited``: the edited spectrum file).
+        :raises ValueError: if ``dataset_id`` is not a dataset of this analysis.
+        """
+        datasets = self.datasets
+        if dataset_id is not None:
+            datasets = [d for d in datasets if str(d.id) == str(dataset_id)]
+            if not datasets:
+                raise ValueError(f'Analysis {self.id} has no dataset {dataset_id}.')
+        out = []
+        for ds in datasets:
+            files = []
+            for att in ds.json_data.get('attachments') or []:
+                name = str(att.get('filename') or '')
+                low = name.lower()
+                entry = {'id': att.get('id'), 'filename': name, 'aasm_state': att.get('aasm_state'),
+                         'content_type': att.get('content_type'), 'filesize': att.get('filesize'),
+                         'thumb': bool(att.get('thumb')),
+                         'is_jcamp': low.endswith(self._JCAMP_EXTENSIONS),
+                         'is_peak': '.peak.' in low, 'is_edited': '.edit.' in low}
+                if include_files and entry['is_jcamp'] and att.get('id') is not None:
+                    entry['content'] = self._load_image(att['id'])
+                files.append(entry)
+            out.append({'id': ds.id, 'name': ds.name, 'description': ds.description, 'attachments': files})
+        return {'analysis_id': self.id, 'name': self.get('name'), 'kind': self.get('kind'),
+                'status': self.get('status'), 'content': quill_to_text(self.get('content')), 'datasets': out}
 
     def to_json(self):
         """
@@ -1169,6 +1211,44 @@ class AbstractElement:
         # Only this analysis goes. The others stay the objects they were, so their unsaved edits
         # and new (unsaved) analyses survive; re-parsing the server's answer would drop both.
         del self.analyses[index]
+
+    def delete_dataset(self, analysis: Analyses, dataset: Dataset) -> None:
+        """
+        Deletes one dataset of an analysis of this element, with its files, right away.
+        Deleted files cannot be restored; use :meth:`Attachment.unlink
+        <chemotion_api.elements.attachments.Attachment.unlink>` to keep a file in your inbox instead.
+
+        Sent like :meth:`delete_analysis`: the element's container with the dataset marked deleted
+        (``PUT /api/v1/containers/container``).
+
+        :param analysis: one of :attr:`analyses`.
+        :param dataset: one of ``analysis.datasets``.
+        :raises ValueError: if the analysis or the dataset is not one of this element's.
+        :raises PermissionError: if you may not edit the element.
+        """
+        if next((a for a in self.analyses if a is analysis), None) is None:
+            raise ValueError('The analysis is not one of this element\'s analyses.')
+        index = next((i for i, d in enumerate(analysis.datasets) if d is dataset), None)
+        if index is None:
+            raise ValueError('The dataset is not one of this analysis\' datasets.')
+        if dataset.json_data.get('is_new') or dataset.id is None:
+            self._drop_dataset(analysis, index)
+            return
+        self._saved_id_for('analyses')
+        container = copy.deepcopy(cast(dict, self.json_data).get('container') or {})
+        for group in container.get('children') or []:
+            for child in group.get('children') or []:
+                for ds in child.get('children') or []:
+                    if ds.get('id') == dataset.id:
+                        ds['is_deleted'] = True
+        self._put_container(container)
+        self._drop_dataset(analysis, index)
+
+    @staticmethod
+    def _drop_dataset(analysis: Analyses, index: int) -> None:
+        """Remove one dataset from an analysis object, keeping every other unsaved edit."""
+        removed = analysis.datasets.pop(index)
+        analysis._data['children'] = [c for c in analysis._data['children'] if c is not removed.json_data]
 
     def _put_container(self, container: dict) -> None:
         res = self._session.put('/api/v1/containers/container',

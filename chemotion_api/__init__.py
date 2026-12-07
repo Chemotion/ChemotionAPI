@@ -37,7 +37,7 @@ from chemotion_api.elements import ElementSet, Wellplate, Sample, Reaction, Gene
 from chemotion_api.elements.sample import MoleculeManager
 from chemotion_api.connection import Connection, request_error, _origin
 from chemotion_api.elements import literature, research_plan
-from chemotion_api import account, chemicals, compute, reports, scifinder, vessels
+from chemotion_api import account, chemicals, compute, notebook, reports, scifinder, vessels
 from chemotion_api import sample_tasks as _sample_tasks
 from chemotion_api.sample_tasks import SampleTask
 from chemotion_api import profile as user_profile
@@ -346,6 +346,18 @@ class Instance:
     def report_archives(self) -> list[reports.Archive]:
         """Your generated reports, newest first, as the UI's *Archive* tab lists them."""
         return reports.archives(self._con)
+
+    def check_entries(self, collection=None, types=('reaction', 'sample'), checks=None, updated_from=None,
+                      updated_to=None, limit: int = 200) -> notebook.Findings:
+        """Scan reactions and samples you can read for gaps in the lab record; changes nothing.
+        See :func:`chemotion_api.notebook.check_entries` for the checks and the selection rules."""
+        return notebook.check_entries(self, collection, types, checks, updated_from, updated_to, limit)
+
+    def summarize_work(self, since, until=None, collection=None, types=('sample', 'reaction'),
+                       limit: int = 200) -> dict:
+        """The records created or changed in a time window, counted and listed; changes nothing.
+        See :func:`chemotion_api.notebook.summarize_work`."""
+        return notebook.summarize_work(self, since, until, collection, types, limit)
 
     def research_plan_table_schemas(self) -> list[dict]:
         """Your saved research-plan table layouts: ``{'id', 'name', 'value'}`` dicts."""

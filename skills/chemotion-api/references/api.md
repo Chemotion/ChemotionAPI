@@ -489,6 +489,9 @@ Instance
 .remove_reference(ref) / .set_reference_type(ref, litype)
 .save_analyses()                            # only the analyses (PUT /containers/container)
 .delete_analysis(analysis)                  # immediate, files gone
+.delete_dataset(analysis, dataset)          # one dataset of an analysis, immediate, files gone
+analysis.spectrum_info(include_files=False, dataset_id=None) -> dict   # read-only: kind, status, content text,
+                                            # datasets with attachments {id, filename, aasm_state, is_jcamp, is_peak, ...}; no ChemSpectra call
 .linked_research_plans() -> [{'id', 'name'}]      # samples and reactions
 Sample.get_chemical() -> Chemical                                   # .exists / .save(); .cas, .data
 Sample.attach_safety_sheet(pdf, vendor_name, vendor_product, vendor_info=None, cas=None) -> Chemical
@@ -554,6 +557,14 @@ instance.create_report(*samples_and_reactions, template='standard', file_name=, 
     sample_settings={}, reaction_settings={}, si_reaction_settings={}, page_break=True,
     all_chemicals_in_schemes=True, image_format='png', molecule_serials={}, wait=True) -> Archive
 instance.report_archives() -> [Archive]; Archive.download(path) / .refresh() / .delete()
+instance.check_entries(collection=None, types=('reaction','sample'), checks=None, updated_from=None,
+    updated_to=None, limit=200) -> Findings   # read-only notebook check; [{type,id,short_label,check,message}],
+                                              # .checked {type: n}, .truncated; checks: chemotion_api.notebook.CHECKS
+instance.summarize_work(since, until=None, collection=None, types=('sample','reaction'), limit=200) -> dict
+    # {window, counts {type: {created, updated}}, items, truncated}; times without a zone are UTC
+chemotion_api.imports.preview_sample_file(path, limit=200) -> [dict]   # LOCAL parse of an .sdf/.mol/.csv/.xlsx sample
+    # file: per row action would_create/would_update/skipped, structure kind, values; sends nothing. It cannot know
+    # what the server resolves (structures, CAS lookup, sample ids, unit coercion).
 REPORT_TYPES: standard, spectrum, supporting_information, supporting_information_std_rxn,
               rxn_list_xlsx, rxn_list_csv, rxn_list_html
 ```
