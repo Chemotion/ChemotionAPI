@@ -76,6 +76,32 @@ def test_destructive_requires_confirm_const_true():
         catalog.build_registry([make_tool(effect="destructive", input_schema=schema)])
 
 
+def _mixed_schema(then_required):
+    return {
+        "type": "object",
+        "properties": {
+            "action": {"enum": ["add", "delete"], "description": "x"},
+            "confirm": {"const": True, "description": "must be true for delete"},
+        },
+        "required": ["action"],
+        "additionalProperties": False,
+        "allOf": [{"if": {"properties": {"action": {"const": "delete"}}},
+                   "then": {"required": then_required}}],
+    }
+
+
+def test_destructive_confirm_may_be_required_per_action():
+    tool = make_tool(name="mixed", effect="destructive", input_schema=_mixed_schema(["confirm"]),
+                     render=lambda a: Snippet("mixed", "destructive", "x").assign("result", "None"))
+    catalog.validate(tool, {"action": "add"})
+    catalog.validate(tool, {"action": "delete", "confirm": True})
+    with pytest.raises(catalog.InvalidArguments, match="confirm"):
+        catalog.validate(tool, {"action": "delete"})
+    catalog.build_registry([tool])
+    with pytest.raises(ValueError, match="confirm"):
+        catalog.build_registry([make_tool(name="mixed", effect="destructive", input_schema=_mixed_schema([]))])
+
+
 @pytest.mark.parametrize("kw", [{"effect": "delete"}, {"calls": ()}, {"calls": ("get_reaction",)},
                                 {"name": "bad name"}, {"description": " "}])
 def test_registry_rejects_malformed_tools(kw):

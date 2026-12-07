@@ -70,8 +70,20 @@ def check_tool(tool: Tool) -> None:
         if not spec.get("description"):
             raise ValueError(f"{n}: property {p!r} has no description")
     if tool.effect == "destructive":
-        if "confirm" not in schema.get("required", []) or props.get("confirm", {}).get("const") is not True:
-            raise ValueError(f"{n}: a destructive tool needs a required 'confirm' property with const: true")
+        if props.get("confirm", {}).get("const") is not True or not _confirm_required(schema):
+            raise ValueError(f"{n}: a destructive tool needs a 'confirm' property with const: true, required "
+                             "at the top level or in the `then` of an `if` on its destructive actions")
+
+
+def _confirm_required(schema: dict[str, Any]) -> bool:
+    """Whether ``confirm`` is required at the top level or by an ``if``/``then`` (also inside ``allOf``).
+
+    The tests of each mixed tool check that its destructive actions are the ones covered.
+    """
+    if "confirm" in schema.get("required", []):
+        return True
+    branches = [schema, *schema.get("allOf", [])]
+    return any("if" in b and "confirm" in b.get("then", {}).get("required", []) for b in branches)
 
 
 def build_registry(tools: list[Tool]) -> dict[str, Tool]:
