@@ -9,7 +9,7 @@ swapped day and month.
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 
@@ -101,3 +101,17 @@ def test_a_withheld_time_is_still_the_sentinel_and_sends_nothing():
     reaction = _reaction(WITHHELD, WITHHELD)
     assert reaction.properties['timestamp_start'] is WITHHELD
     assert _sent(reaction) == ('', '')
+
+
+def test_a_date_set_by_the_caller_is_written_as_midnight():
+    """A `date` was written as midnight before (strftime on any value); it must not clear the time."""
+    reaction = _reaction('17/11/2026 18:45:00', '18/11/2026 14:10:39')
+    reaction.properties['timestamp_start'] = date(2026, 11, 17)
+    assert _sent(reaction) == ('17/11/2026 00:00:00', '18/11/2026 14:10:39')
+    assert reaction.clean_data()['durationCalc'] == '1 day 14 hours 10 minutes 39 seconds'
+
+
+def test_a_text_set_in_the_elns_format_counts_for_the_duration():
+    reaction = _reaction('17/11/2026 18:00:00', '18/11/2026 20:00:00')
+    reaction.properties['timestamp_start'] = '17/11/2026 10:00:00'
+    assert reaction.clean_data()['durationCalc'] == '1 day 10 hours'
