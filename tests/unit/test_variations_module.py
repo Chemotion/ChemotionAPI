@@ -150,6 +150,42 @@ def test_series_table_of_a_substrate_scope():
     assert [round(r['product mmol'], 4) for r in table['rows']] == [4.4387, 4.0530, 4.2082]
 
 
+def test_series_table_keeps_materials_that_share_a_short_label():
+    """The ELN labels every reactant 'reactant': keyed by short label alone, the second one's columns
+    overwrote the first one's."""
+    def two_reactants(offset):
+        ref = _sample(offset + 1, mw=ALD, target_amount_value=1.0, target_amount_unit='g')
+        reactants = [_sample(offset + i, mw=NABH4, target_amount_value=0.6, target_amount_unit='g',
+                             short_label='reactant') for i in (2, 4)]
+        reaction = _reaction([ref], reactants=reactants)
+        reaction.properties['products'].append_no_split(_sample(offset + 3, mw=ALCOHOL, real_amount_value=0.85,
+                                                                real_amount_unit='g'))
+        reaction.reference_sample = ref
+        return reaction
+
+    reaction = two_reactants(0)
+    variations.add_runs(reaction, [{'temperature': 25}, {'temperature': 60}])
+    columns = variations.series_table([reaction])['columns']
+    assert {'reactant #2 eq', 'reactant #4 eq', 'reactant #2 g', 'reactant #4 g'} <= set(columns)
+    eq_columns = [c for c in variations.series_table([two_reactants(0), two_reactants(10)])['columns']
+                  if c.startswith('eq ')]
+    assert {'eq reactant #2', 'eq reactant #4', 'eq reactant #12', 'eq reactant #14'} <= set(eq_columns)
+
+
+def test_add_runs_removes_its_rows_when_a_run_fails():
+    reaction = _screened()
+    with pytest.raises(ValueError):
+        variations.add_runs(reaction, [{'temperature': 30}, {'quantity': {'99': {'value': 1.0, 'unit': 'g'}}}])
+    assert [v.id for v in reaction.variations] == [1, 2, 3]
+
+
+def test_edit_rows_refuses_an_unknown_action_before_changing_anything():
+    reaction = _screened()
+    with pytest.raises(ValueError, match='Nothing was changed'):
+        variations.edit_rows(reaction, [{'row_id': 1, 'action': 'delete'}, {'row_id': 2, 'action': 'move'}])
+    assert [v.id for v in reaction.variations] == [1, 2, 3]
+
+
 def test_series_table_refuses_no_reaction_and_an_empty_screen():
     with pytest.raises(ValueError, match='at least one'):
         variations.series_table([])
