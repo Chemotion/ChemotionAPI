@@ -284,8 +284,24 @@ def clean_generic_field(field_obj: dict, values: Any, field_mapping: dict | str 
         values = _check_generic_field_value(field_obj, values, select_options)
     if type(sub_fields) is list and len(sub_fields) > 0:
         if field_obj.get('type') == 'input-group':
+            label = field_obj.get('label') or field_obj.get('field')
+            if not isinstance(values, (list, tuple)):
+                raise ValueError(f'Invalid value for field "{label}": an input-group field needs the list it reads '
+                                 f'as, one value per part, got {values!r}.')
+            if len(values) > len(sub_fields):
+                raise ValueError(f'Invalid value for field "{label}": it has {len(sub_fields)} parts, '
+                                 f'got {len(values)} values.')
+            # The label parts are checked before any part is written, so a refused value leaves the field as it was.
             for (idx, val) in enumerate(values):
-                clean_generic_field(sub_fields[idx], val)
+                sub_field = sub_fields[idx]
+                # fixed text of the template: the element form shows it but does not let the user edit it
+                if sub_field.get('type') == 'label' and val != sub_field.get('value'):
+                    raise ValueError(f'Invalid value for field "{label}": part {idx + 1} is the fixed label '
+                                     f'{sub_field.get("value")!r} of the template and cannot be changed, '
+                                     f'got {val!r}. Leave it as it was read.')
+            for (idx, val) in enumerate(values):
+                if sub_fields[idx].get('type') != 'label':
+                    clean_generic_field(sub_fields[idx], val)
 
         elif field_obj.get('type') == 'table':
             field_obj['sub_values'] = value_list = field_obj.get('sub_values', [])
@@ -302,6 +318,10 @@ def clean_generic_field(field_obj: dict, values: Any, field_mapping: dict | str 
         field_obj['value'] = values['value']
         field_obj['value_system'] = values['unit']
     elif field_obj.get('type') == 'drag_element':
+        if not isinstance(values, Mapping) or 'value' not in values:
+            label = field_obj.get('label') or field_obj.get('field')
+            raise ValueError(f'Invalid value for field "{label}": a drag_element field needs the dict it reads as, '
+                             f'{{"value": ...}}, got {values!r}.')
         field_obj['value'] = values['value']
     else:
         field_obj['value'] = values
