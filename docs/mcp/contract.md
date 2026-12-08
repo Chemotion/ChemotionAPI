@@ -74,12 +74,12 @@ Tool(
 ## A snippet
 
 ```python
-# chemotion_api 402.0.1 · get_reaction (read)
+# chemotion_api 402.1.0-rc.1 · get_reaction (read)
 result = instance.get_reaction(42)
 ```
 
 ```python
-# chemotion_api 402.0.1 · delete_analysis (destructive)
+# chemotion_api 402.1.0-rc.1 · delete_analysis (destructive)
 # Effect: deletes analysis 7 of sample 12, with its datasets and files.
 sample = instance.get_sample(12)
 …

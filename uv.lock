@@ -314,7 +314,7 @@ wheels = [
 
 [[package]]
 name = "chemotion-api"
-version = "402.0.1"
+version = "402.1.0rc1"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
