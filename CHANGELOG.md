@@ -3,6 +3,25 @@
 The version scheme tracks the server: `402.x.y` and `401.x.y` ↔ ELN 4.0.x (`401` from 4.0.1,
 `402` tested against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 
+## 402.1.0-rc.2 — reaction start and stop times are day first; built-in types the server does not list
+
+### Fixed
+
+- **A reaction's start and stop times are read and written day first** (#72), as the ELN stores
+  them (`DD/MM/YYYY hh:mm:ss`): `17/11/2026 18:45:00` is 17 November. They were read month first,
+  so a day above 12 did not parse and every save of the reaction deleted both times, and a day of
+  12 or below had day and month swapped. A time left unchanged is saved back as exactly the text
+  loaded; a stored text in another format stays a `str` in `properties` and is saved back
+  unchanged instead of being deleted. A `date` is written as its midnight, and a text set in the
+  ELN's format counts for the duration. Times saved by an earlier version of this client were
+  written month first and now read (as in the ELN) with day and month swapped: check them.
+- **A built-in element type the server's list leaves out now has the ELN's label** (#71, follows
+  rc.1). The list (`/api/v1/generic_elements/klasses.json`) holds only the active rows of
+  LabIMotion's `element_klasses` table, so a server whose `sample` row is deactivated or missing
+  lists no `sample`. rc.1 added such a type with its name as label (`sample`); it now gets the
+  label, description and icon the ELN's own entry has (`Sample`, `ELN Sample`, `icon-sample`),
+  so it reads the same whether the server lists it or not.
+
 ## 402.1.0-rc.1 — MCP server; client fixes from `chemotion/main`
 
 Adds the MCP server (`chemotion_api mcp`, M1–M8 below) and the client modules its tools use, and

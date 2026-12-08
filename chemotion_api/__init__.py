@@ -636,7 +636,9 @@ class Instance:
     def all_element_classes(self) -> dict[str, dict[str, str]]:
         """
         This all_element_classes fetches all information about all elements such as
-         Sample, Reaction, Wellplate and Research plan and all generic elements
+         Sample, Reaction, Wellplate and Research plan and all generic elements.
+         A built-in type the client models is always included, even when the server's list
+         leaves it out (its entry then has no ``id``).
 
         :return: a dictionary which contains all information about all elements
 
