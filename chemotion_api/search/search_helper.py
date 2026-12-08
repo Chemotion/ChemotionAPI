@@ -21,6 +21,8 @@ class SearchHelperBase(ABC):
         self._element_manager = element_manager
         self._collection_id = root_collection_id
         self._per_page = 15
+        #: How many elements matched on the server; set by :meth:`request`.
+        self.total: int | None = None
         self._payload = {
             "selection": {
                 "elementType": "advanced",
@@ -81,6 +83,7 @@ class SearchHelperBase(ABC):
         if res.status_code != 201:
             raise ConnectionError(res.status_code)
         result = res.json()[self.element_type_res]
+        self.total = result.get('totalElements')
         if result.get('error'):
             # The server refuses a field the collection's detail level does not allow, but still
             # answers 201 with no elements; returning those would read as "nothing matched".

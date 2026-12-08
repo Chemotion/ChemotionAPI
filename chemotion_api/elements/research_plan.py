@@ -11,6 +11,7 @@ from typing import Self
 from chemotion_api.elements.reaction import Reaction
 from chemotion_api.elements.sample import Sample
 from chemotion_api.models import ResearchPlanPropertiesModel
+from chemotion_api.connection import request_error
 from chemotion_api.elements.abstract_element import AbstractElement
 from chemotion_api.elements.registry import register_element_type
 
@@ -178,6 +179,34 @@ class Table(dict):
         """
 
         self['value']['rows'][row][column_id] = value
+        return self
+
+    def remove_row(self, row: int) -> Self:
+        """
+        Removes one row of the table
+
+        :param row: row idx, starts with 0
+        :return: self
+        :raises IndexError: if the table has no such row
+        """
+        del self['value']['rows'][row]
+        return self
+
+    def remove_column(self, column_id: str) -> Self:
+        """
+        Removes a column and its entries from every row
+
+        :param column_id: the column ID
+        :return: self
+        :raises KeyError: if the table has no such column
+        """
+        columns = self['value']['columns']
+        index = next((i for i, c in enumerate(columns) if c['field'] == column_id), None)
+        if index is None:
+            raise KeyError(f'Table has no column {column_id!r}')
+        del columns[index]
+        for row in self['value']['rows']:
+            row.pop(column_id, None)
         return self
 
     def get_column(self, column_id: str) -> list:
@@ -509,6 +538,78 @@ class ResearchPlan(AbstractElement):
 
         body_obj['value'] = file_obj
         return body_obj
+
+    def add_sample(self, sample: Sample, at_idx: int | None = None) -> dict:
+        """
+        Adds a link to a saved sample to the body (the ELN shows its structure and data).
+
+        :param sample: the saved sample
+        :param at_idx: position in the body. If None, it is appended
+        :return: the new body entry; its ``value`` is the sample
+        :raises ValueError: if the sample is not saved
+        """
+        if sample.is_new:
+            raise ValueError('Save the sample before adding it to a research plan.')
+        entry = self._add_new_element(BodyElements.sample, at_idx)
+        entry['value'] = sample
+        return entry
+
+    def add_reaction(self, reaction: Reaction, at_idx: int | None = None) -> dict:
+        """
+        Adds a link to a saved reaction to the body.
+
+        :param reaction: the saved reaction
+        :param at_idx: position in the body. If None, it is appended
+        :return: the new body entry; its ``value`` is the reaction
+        :raises ValueError: if the reaction is not saved
+        """
+        if reaction.is_new:
+            raise ValueError('Save the reaction before adding it to a research plan.')
+        entry = self._add_new_element(BodyElements.reaction, at_idx)
+        entry['value'] = reaction
+        return entry
+
+    def set_richtext(self, idx: int, text: str) -> RichText:
+        """
+        Replaces the text of a rich-text entry (its formatting is dropped).
+
+        :param idx: position in the body
+        :param text: the new text
+        :return: the entry
+        :raises IndexError: if there is no such entry
+        :raises ValueError: if the entry is not rich text
+        """
+        entry = self.body[idx]
+        if entry.get('type') != BodyElements.richtext.value:
+            raise ValueError(f'Body entry {idx} is {entry.get("type")}, not richtext.')
+        entry['value']['ops'][:] = [{'insert': text}] if text else []
+        return entry
+
+    def remove_entry(self, idx: int) -> dict:
+        """
+        Removes one entry from the body (applied by :meth:`save`; an image's attachment stays).
+
+        :param idx: position in the body
+        :return: the removed entry
+        :raises IndexError: if there is no such entry
+        """
+        return self.body.pop(idx)
+
+    def move_entry(self, from_idx: int, to_idx: int) -> dict:
+        """
+        Moves one body entry so that it ends at ``to_idx``.
+
+        :param from_idx: its position now
+        :param to_idx: its position afterwards
+        :return: the moved entry
+        :raises IndexError: if a position is outside the body
+        """
+        size = len(self.body)
+        if not (0 <= from_idx < size and 0 <= to_idx < size):
+            raise IndexError(f'Body positions must be between 0 and {size - 1}.')
+        entry = self.body.pop(from_idx)
+        self.body.insert(to_idx, entry)
+        return entry
 
     def add_table(self, at_idx: int | None = None) -> Table:
         """

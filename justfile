@@ -80,6 +80,36 @@ stack-reset:
 stack-logs:
     {{compose}} logs -f eln
 
+# build an unreleased ELN (branch, tag or full commit sha of chemotion_ELN) as chemotion-eln-p2d:<ref>
+# — no ref: the tested ELN in tests/test_config/eln-ref.env; first build ~45 min; see p2d.sh
+stack-p2d-build ref="":
+    bash tests/test_config/p2d.sh build {{ref}}
+
+# reset the p2d stack from the seed and run the test suite against that build (default: all tests;
+# no ref: the tested ELN in tests/test_config/eln-ref.env). Optional first argument: an ELN ref;
+# anything else, including a path under tests/, goes to pytest as given (quoting kept).
+[positional-arguments]
+stack-p2d *args:
+    bash tests/test_config/p2d.sh test "$@"
+
+# The ELN branch with the chemotion_mcp gem, and the gem; override with `just mcp_eln_ref=<ref> ...`
+mcp_eln_remote := "https://github.com/adambasha0/chemotion_ELN_megorei.git"
+mcp_eln_ref := "mcp-gem-integration"
+mcp_siblings := "chemotion_mcp=https://github.com/adambasha0/chemotion_mcp.git#main"
+
+# build the MCP ELN branch with the chemotion_mcp gem (and its UI) as chemotion-eln-p2d:<mcp_eln_ref>
+stack-p2d-mcp-build:
+    P2D_REMOTE="{{mcp_eln_remote}}" P2D_SIBLINGS="{{mcp_siblings}}" bash tests/test_config/p2d.sh build "{{mcp_eln_ref}}"
+
+# reset the p2d stack from the seed and run the tests against the MCP build (arguments go to pytest)
+[positional-arguments]
+stack-p2d-mcp *args:
+    bash tests/test_config/p2d.sh test "{{mcp_eln_ref}}" "$@"
+
+# stop the p2d stack (volumes are kept)
+stack-p2d-down:
+    bash tests/test_config/p2d.sh down
+
 # dump the LabIMotion JSON validation schemas to ./schemas/ (live ELN needed; override ELN_URL/ELN_USER/ELN_PASS)
 schemas:
     uv run python -c "\

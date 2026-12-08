@@ -1,5 +1,6 @@
 """Wellplate element: a grid of wells, each optionally holding a :class:`~chemotion_api.elements.sample.Sample`."""
 import logging
+import uuid
 from chemotion_api.models import WellplatePropertiesModel
 from chemotion_api.elements.abstract_element import AbstractElement
 from chemotion_api.elements.registry import register_element_type
@@ -85,6 +86,95 @@ class WellplateCol(MutableMapping):
                 f"This wellplate has {len(self._keys)} rows, so its row keys are "
                 f"{self._keys[0]}-{self._keys[-1]}; got {key!r}")
         return key
+
+
+#: The label the ELN gives every well that has none of its own.
+DEFAULT_WELL_LABEL = 'Molecular structure'
+
+
+class Well:
+    """The details of one well of a :class:`Wellplate`: its sample and what is recorded beside it.
+
+    A view on the wellplate, not a copy: assigning :attr:`label`, :attr:`additive`,
+    :attr:`color_code` or :attr:`readouts` changes the wellplate and is saved with
+    :meth:`Wellplate.save`. Get one with :meth:`Wellplate.well`.
+
+    :ivar x: column, 0-based
+    :ivar row: row label (``'A'`` ...)
+    """
+
+    def __init__(self, plate: Wellplate, x: int, row: str):
+        self._plate = plate
+        self.x = x
+        self.row = row.upper()
+
+    @property
+    def _data(self) -> dict:
+        return self._plate._well_record(self.x, self.row)
+
+    @property
+    def sample(self) -> Sample | None:
+        """The sample in the well. Assigning one stores a split of it (see :class:`WellplateCol`)."""
+        return self._plate.wells[self.x][self.row]
+
+    @sample.setter
+    def sample(self, sample: Sample | None):
+        self._data                              # makes sure the well has a record to be saved with
+        self._plate.wells[self.x][self.row] = sample
+
+    @property
+    def label(self) -> str | None:
+        """The well's label (the ELN's default is ``'Molecular structure'``)."""
+        return self._data.get('label')
+
+    @label.setter
+    def label(self, value: str | None):
+        self._data['label'] = value
+
+    @property
+    def additive(self) -> str | None:
+        """The additive recorded for the well."""
+        return self._data.get('additive')
+
+    @additive.setter
+    def additive(self, value: str | None):
+        self._data['additive'] = value
+
+    @property
+    def color_code(self) -> str | None:
+        """The well's colour, e.g. ``'#ff0000'``."""
+        return self._data.get('color_code')
+
+    @color_code.setter
+    def color_code(self, value: str | None):
+        self._data['color_code'] = value
+
+    @property
+    def readouts(self) -> list[dict]:
+        """One ``{'value', 'unit'}`` per readout title of the wellplate (see :attr:`Wellplate.readout_titles`)."""
+        return self._data.setdefault('readouts', [])
+
+    @readouts.setter
+    def readouts(self, values: list[dict]):
+        titles = len(self._plate.readout_titles)
+        if len(values) > titles:
+            raise ValueError(f'The wellplate has {titles} readout title(s); got {len(values)} readouts. '
+                             f'Set Wellplate.readout_titles first.')
+        self._data['readouts'] = [{'value': v.get('value', ''), 'unit': v.get('unit', '')} for v in values] + [
+            {'value': '', 'unit': ''} for _ in range(titles - len(values))]
+
+    @property
+    def position(self) -> str:
+        """The position as the ELN's grid names it: row letters and 1-based column, ``'A1'``."""
+        return f'{self.row}{self.x + 1}'
+
+    def is_empty(self) -> bool:
+        """Whether the well holds nothing: no sample, additive or colour, and no readout value."""
+        return (self.sample is None and not self.additive and not self.color_code
+                and not any(r.get('value') not in (None, '') for r in self.readouts))
+
+    def __repr__(self) -> str:
+        return f'Well({self.position}, sample={self.sample!r})'
 
 
 @register_element_type('wellplate', url='/api/v1/wellplates')
@@ -209,6 +299,95 @@ class Wellplate(AbstractElement):
         return self
 
     @property
+    def readout_titles(self) -> list[str]:
+        """The titles of the wellplate's readouts, in order. Setting them resizes the ``readouts`` of
+        every well to the number of titles (a new readout is ``{'value': '', 'unit': ''}``; readouts
+        beyond the last title are dropped), as the ELN's wellplate editor does. Saved with :meth:`save`."""
+        self._ensure_loaded()
+        return self.json_data.setdefault('readout_titles', [])
+
+    @readout_titles.setter
+    def readout_titles(self, titles: list[str]):
+        titles = list(titles)
+        if not all(isinstance(t, str) for t in titles):
+            raise ValueError('Readout titles must be strings.')
+        self._ensure_loaded()
+        self.json_data['readout_titles'] = titles
+        for well in self.json_data.get('wells') or []:
+            readouts = list(well.get('readouts') or [])[:len(titles)]
+            well['readouts'] = readouts + [{'value': '', 'unit': ''} for _ in range(len(titles) - len(readouts))]
+
+    def _well_record(self, x: int, row: str) -> dict:
+        """The well's record in ``json_data['wells']``; a new one is added if the server sent none."""
+        height = self.height
+        labels = [row_label(i) for i in range(height)]
+        if not (0 <= x < self.width) or row.upper() not in labels:
+            raise IndexError(f'This wellplate has columns 0-{self.width - 1} and rows {labels[0]}-{labels[-1]}; '
+                             f'got {x}, {row!r}')
+        y = labels.index(row.upper()) + 1
+        self._ensure_loaded()
+        wells = self.json_data.setdefault('wells', [])
+        # An index by position, rebuilt when the list is replaced or grows: every Well property looks its
+        # record up, so a linear scan per lookup made reading a large plate quadratic.
+        cached = getattr(self, '_well_index', None)
+        if cached is None or cached[0] is not wells or cached[1] != len(wells):
+            index: dict[tuple, dict] = {}
+            for item in wells:
+                position = item.get('position') or {} if isinstance(item, dict) else {}
+                index.setdefault((position.get('x'), position.get('y')), item)
+            cached = (wells, len(wells), index)
+            self._well_index = cached
+        record = cached[2].get((x + 1, y))
+        if record is not None:
+            return record
+        record = {'id': str(uuid.uuid4()), 'is_new': True, 'type': 'well', 'position': {'x': x + 1, 'y': y},
+                  'readouts': [{'value': '', 'unit': ''} for _ in self.readout_titles], 'sample': None,
+                  'additive': None, 'color_code': None, 'label': DEFAULT_WELL_LABEL}
+        wells.append(record)
+        cached[2][(x + 1, y)] = record
+        self._well_index = (wells, len(wells), cached[2])
+        return record
+
+    def well(self, x: int, row: str) -> Well:
+        """One well of the plate as a :class:`Well`: sample, label, additive, colour and readouts.
+
+        :param x: column, 0-based
+        :param row: row label (``'A'`` ...)
+        :raises IndexError: if the plate has no such well
+        """
+        self._well_record(x, row)               # validates the position
+        return Well(self, x, row)
+
+    def move_well(self, src: tuple[int, str], dst: tuple[int, str]) -> Well:
+        """Exchange the samples of two wells, as dragging one well onto another does in the ELN.
+
+        The samples themselves move, without being split; each well keeps its own label, additive,
+        colour and readouts (the UI swaps only the samples). Saved with :meth:`save`.
+
+        Both wells must hold a sample. The ELN cannot empty a well by an update (a well sent
+        without a sample keeps the one it has, ``WellplateUpdater`` drops nil attributes), so moving a
+        sample to an *empty* well would leave it in both wells on the server. To move a sample to an
+        empty well, remove it (``wells[x][row] = None``, which deletes that split) and assign a split
+        of its parent to the other well.
+
+        :param src: ``(column, row)`` of the first well, e.g. ``(0, 'A')``
+        :param dst: ``(column, row)`` of the second well
+        :return: the :class:`Well` at ``dst``
+        :raises ValueError: if a well holds no sample
+        :raises IndexError: if a position is outside the plate
+        """
+        source, target = self.well(*src), self.well(*dst)
+        first, second = source.sample, target.sample
+        if first is None or second is None:
+            empty = source if first is None else target
+            raise ValueError(f'Well {empty.position} holds no sample. Moving a sample to an empty well is not '
+                             f'possible: the ELN would keep it in both wells. Wells that both hold a sample '
+                             f'can be exchanged.')
+        self.wells[target.x].place_loaded(target.row, first)
+        self.wells[source.x].place_loaded(source.row, second)
+        return target
+
+    @property
     def wells(self) -> list[WellplateCol]:
         """The plate's columns, each a :class:`WellplateCol` mapping row label to sample or None.
 
@@ -282,6 +461,7 @@ class Wellplate(AbstractElement):
             'name': self.properties.get('name'),
             'description': self.properties.get('description'),
             'user_labels': self.properties.get('user_labels'),
+            'readout_titles': list(cast(dict, self.json_data).get('readout_titles') or []),
         }
 
 

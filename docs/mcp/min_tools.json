@@ -1,0 +1,286 @@
+[
+  {
+    "name": "add_comment",
+    "description": "Add a comment to a sample, reaction, research plan, wellplate, screen, device description, macromolecule sample or cell line the user may edit."
+  },
+  {
+    "name": "add_elements_to_collection",
+    "description": "Add existing records (samples, reactions, research plans, wellplates, screens, device descriptions, cell lines, macromolecule samples or generic elements) to a collection, as dragging them onto it in the UI does."
+  },
+  {
+    "name": "add_literature",
+    "description": "Cite one paper on one element, or on up to 50 elements of one type, by its DOI or its https URL (give exactly one)."
+  },
+  {
+    "name": "analyze_screen",
+    "description": "Analyze a reaction's variations (e.g. yields across a screening)."
+  },
+  {
+    "name": "assign_wells",
+    "description": "Put samples into empty wells of a wellplate, swap the samples of two wells, and set the well details (label, additive, colour, readouts)."
+  },
+  {
+    "name": "attach_files",
+    "description": "Add files to an existing analysis of any element with an analyses tab."
+  },
+  {
+    "name": "calculate_stoichiometry",
+    "description": "Compute a reaction's amounts with the ELN's own formulas."
+  },
+  {
+    "name": "change_sample_structure",
+    "description": "Replace the structure of one existing sample with a new one, given as smiles or molfile."
+  },
+  {
+    "name": "check_entries",
+    "description": "Notebook check: scans reactions and samples the user may read for gaps in the lab records and reports them without changing anything."
+  },
+  {
+    "name": "check_selection_rights",
+    "description": "Check whether you may delete, share, remove from the collection or edit a selection of records in one collection, and whether it holds a top-secret sample."
+  },
+  {
+    "name": "create_analysis",
+    "description": "Add an analysis to an element with an analyses tab."
+  },
+  {
+    "name": "create_collection",
+    "description": "Create a new collection (folder) in the user's ELN, at the top level or inside one of the user's own collections."
+  },
+  {
+    "name": "create_elements",
+    "description": "Create one record per call: a wellplate, screen, research plan, device description, cell line sample, macromolecule sample, vessel or generic element."
+  },
+  {
+    "name": "create_report",
+    "description": "Generate a report of samples and reactions (a Word file, or a spreadsheet for the reaction-list templates), made in the background and listed by list_reports."
+  },
+  {
+    "name": "create_research_plan",
+    "description": "Create a research plan in a collection of the user's ELN."
+  },
+  {
+    "name": "create_variation_screen",
+    "description": "Add a screen's runs as rows of a reaction's variations table, one row per run, after the existing rows."
+  },
+  {
+    "name": "create_wellplate",
+    "description": "Create an empty wellplate in a collection of the user's ELN, with all its wells."
+  },
+  {
+    "name": "delete_analysis",
+    "description": "Delete an analysis, a dataset or one file of a dataset of an element with an analyses tab."
+  },
+  {
+    "name": "design_experiments",
+    "description": "Design a screen of runs for a reaction (Design of Experiments)."
+  },
+  {
+    "name": "edit_affiliations",
+    "description": "Add, change or delete one of the user's own affiliations."
+  },
+  {
+    "name": "edit_group",
+    "description": "Create a group, change who is in it or who administers it, or delete it."
+  },
+  {
+    "name": "edit_notes",
+    "description": "Change one comment, citation or private note per call."
+  },
+  {
+    "name": "edit_readout_titles",
+    "description": "Change the readout titles of a wellplate and keep the wells' readouts in step."
+  },
+  {
+    "name": "edit_research_plan_body",
+    "description": "Change the body of a research plan one step at a time, as its body editor does."
+  },
+  {
+    "name": "edit_screen_contents",
+    "description": "Change what a screen holds: its wellplates, research plans and component graph."
+  },
+  {
+    "name": "edit_text_template",
+    "description": "Add, change or delete one of the user's own personal text templates."
+  },
+  {
+    "name": "edit_variation_rows",
+    "description": "Change or delete single rows of a reaction's variations table."
+  },
+  {
+    "name": "find_operation",
+    "description": "Find an operation of the ELN by what it does."
+  },
+  {
+    "name": "find_similar_reactions",
+    "description": "Find the user's reactions in which a structure (SMILES) occurs as product, starting material, reactant or any of these, using the ELN structure search."
+  },
+  {
+    "name": "get_account",
+    "description": "Read the user's own account."
+  },
+  {
+    "name": "get_analyses",
+    "description": "Get the analyses of an element that has an analyses tab."
+  },
+  {
+    "name": "get_collection",
+    "description": "Read one collection: its place, its sharing, its metadata, its inventory and, with 'literature' in parts, the references cited on it and its elements."
+  },
+  {
+    "name": "get_collection_graph",
+    "description": "The graph of one collection as the sample explorer shows it: its samples, reactions and molecules."
+  },
+  {
+    "name": "get_elements",
+    "description": "Read up to 25 records in one call, by type and ids."
+  },
+  {
+    "name": "get_reaction",
+    "description": "Get one reaction by id: all its fields and its materials with roles, equivalents and molecule data."
+  },
+  {
+    "name": "get_research_plan",
+    "description": "Get one research plan by id: name, short_label and its body as an ordered list of fields."
+  },
+  {
+    "name": "get_safety_data",
+    "description": "Get the safety data the ELN itself stores for samples, from the Chemicals tab (GHS pictograms, H and P statements, SDS files, physical properties)."
+  },
+  {
+    "name": "get_sample",
+    "description": "Get one sample by id: molecule data, CAS number, amounts, structure, stereo, solvents, xref, labels, collections and reactions it takes part in."
+  },
+  {
+    "name": "get_spectrum",
+    "description": "Get what the ELN knows about the spectrum of an analysis or dataset, to interpret it against the structure."
+  },
+  {
+    "name": "get_wellplate",
+    "description": "Read one wellplate: name, size, readout titles, attached files and every well that holds something."
+  },
+  {
+    "name": "import_wellplate_spreadsheet",
+    "description": "Import a readout spreadsheet into a wellplate: its readouts, readout titles and sample molarities."
+  },
+  {
+    "name": "list_collections",
+    "description": "List the signed-in user's collections (own as a tree, plus those shared with them)."
+  },
+  {
+    "name": "list_element_klasses",
+    "description": "List the generic element types (LabIMotion klasses), segment klasses or dataset klasses you may read."
+  },
+  {
+    "name": "list_elements",
+    "description": "List the records of one type in one collection as compact entries, with the total count for paging."
+  },
+  {
+    "name": "list_labels",
+    "description": "List the labels you can set on records: own, global and public labels."
+  },
+  {
+    "name": "list_notifications",
+    "description": "List the user's own notifications and the channels the user can subscribe to."
+  },
+  {
+    "name": "list_reports",
+    "description": "List the user's generated reports, newest first, and optionally download a ready one to a local path."
+  },
+  {
+    "name": "list_table_layouts",
+    "description": "List the user's saved table layouts of research plan tables."
+  },
+  {
+    "name": "list_text_templates",
+    "description": "List text templates: the user's personal ones and the lab's predefined ones."
+  },
+  {
+    "name": "organize",
+    "description": "Add existing records of one type to a collection, or remove them from one, as the ELN UI does."
+  },
+  {
+    "name": "preview_import",
+    "description": "Read an SDF, CSV or XLSX file of samples and show, row by row, what an import would create."
+  },
+  {
+    "name": "reaction_series_table",
+    "description": "Comparison table of a reaction series (optimisation, screening or substrate scope)."
+  },
+  {
+    "name": "record_files",
+    "description": "Add files to, or remove files from, the Attachments tab of a record itself."
+  },
+  {
+    "name": "remove_materials",
+    "description": "Remove materials from a reaction by the sample id of each."
+  },
+  {
+    "name": "remove_well_samples",
+    "description": "Take the samples off the given wells of a wellplate."
+  },
+  {
+    "name": "run_read_operation",
+    "description": "Run a read operation by its id, with the arguments find_operation shows for it."
+  },
+  {
+    "name": "run_write_operation",
+    "description": "Run a write operation by its id, with the arguments find_operation shows for it."
+  },
+  {
+    "name": "save_safety_sheet",
+    "description": "Save a safety data sheet on a sample, from a found product or an uploaded PDF."
+  },
+  {
+    "name": "scale_reaction",
+    "description": "Create a scaled copy of an existing reaction, with every amount multiplied by one factor or set to a target amount."
+  },
+  {
+    "name": "search_advanced",
+    "description": "Find records in one collection by field criteria with the ELN's advanced search."
+  },
+  {
+    "name": "search_elements",
+    "description": "Find records by a case-insensitive substring, or one record by the digits of its scanned bar or QR code."
+  },
+  {
+    "name": "search_structure",
+    "description": "Find samples by chemical structure."
+  },
+  {
+    "name": "search_text",
+    "description": "Find samples and reactions whose text fields (names, labels, descriptions, private notes, conditions) contain a phrase, and say which field matched."
+  },
+  {
+    "name": "split_elements",
+    "description": "Split records of one type as the ELN's \"Split\" does: each record gets a new child record, a copy of it with the next split label."
+  },
+  {
+    "name": "summarize_work",
+    "description": "Digest of the lab work in a time window, for progress reports."
+  },
+  {
+    "name": "update_account_settings",
+    "description": "Change one setting of the user's own account per call."
+  },
+  {
+    "name": "update_analysis",
+    "description": "Change an analysis of an element with an analyses tab, as its analyses tab does."
+  },
+  {
+    "name": "update_collection",
+    "description": "Change one of the user's own collections: rename, move, place among siblings, or write its publication metadata."
+  },
+  {
+    "name": "update_notifications",
+    "description": "Change the user's own notifications or channel subscriptions."
+  },
+  {
+    "name": "update_records",
+    "description": "Change plain fields of existing records of any of the ten element types."
+  },
+  {
+    "name": "update_sample",
+    "description": "Change fields of one existing sample: the plain ones and the others of the sample form."
+  }
+]

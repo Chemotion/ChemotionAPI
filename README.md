@@ -125,6 +125,58 @@ instances (useful for development and testing):
 chemotion_api --help    # scaffold, start/stop, configure ports, back up local instances
 ```
 
+## MCP server
+
+`chemotion_api mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io) server on
+stdio. Its tools take JSON arguments and return **Python source**, not data: the server never
+contacts the ELN or runs anything. You run the returned snippet in a scope where `instance` is an
+authenticated `chemotion_api.Instance`; it leaves its value in `result`.
+
+```bash
+pip install 'chemotion-api[mcp]'
+chemotion_api mcp              # the 71 minimum tools
+chemotion_api mcp --extended   # also the 29 extended tools (docs/mcp/extended_tools.json)
+```
+
+Supported versions: this is the 4.0.x line, tested against ELN 4.0.2 (version scheme in
+[`CHANGELOG.md`](CHANGELOG.md)). Install the release that matches your ELN; each release publishes the
+wheel with the `mcp` extra (Python 3.14, MCP SDK 2.x). From a checkout, `uv build` writes the sdist
+and wheel to `dist/`, and `pip install 'chemotion_api[mcp] @ file:///path/to/chemotion_api-<version>-py3-none-any.whl'`
+installs it.
+
+Client configuration (Claude Code `.mcp.json`, Claude Desktop and most other clients use the same shape):
+
+```json
+{
+  "mcpServers": {
+    "chemotion-api": { "command": "chemotion_api", "args": ["mcp"] }
+  }
+}
+```
+
+Example: `get_reaction` with `{"id": 42}` returns
+
+```python
+# chemotion_api <installed version> · get_reaction (read)
+result = instance.get_reaction(42)
+```
+
+To run a returned snippet, pass an authenticated `Instance` (see [Quickstart](#quickstart)) as `instance`
+and read `result`:
+
+```python
+from chemotion_api import Instance
+
+with Instance("https://chemotion.dept.uni.de", token="chemtoken_...") as instance:
+    source = '''result = instance.get_reaction(42)'''  # the text a tool returned
+    scope = {"instance": instance}
+    exec(source, scope)
+    print(scope["result"])
+```
+
+The snippet format and tool rules are in [`docs/mcp/contract.md`](docs/mcp/contract.md); the
+roadmap is [`MCP_MILESTONES.md`](MCP_MILESTONES.md).
+
 ## Documentation
 
 Sphinx documentation (API reference + guides) lives in [docs/](./docs). Read the Docs builds it
