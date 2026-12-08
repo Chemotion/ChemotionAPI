@@ -50,3 +50,4 @@ ElnDataFatcher.iml
 # the pre-43da36e stack's runtime data (old ChemOrc-style compose, real .env credentials) — local only
 /test_config/
 .env
+/dev/
