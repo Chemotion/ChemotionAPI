@@ -5,7 +5,8 @@ from chemotion_api.search.search_helper import SearchHelperBase
 from chemotion_api.search.utils import EnumMatch, EnumConnector, new_base_field
 
 
-def field_details(field_name: Literal['name', 'short_label', 'external_label', 'inventory_label', 'xref', 'content']):
+def field_details(field_name: Literal['name', 'short_label', 'external_label', 'inventory_label', 'xref', 'content',
+                                      'description']):
     if field_name == 'name':
         filed_type = {
             "column": "name",
@@ -55,6 +56,14 @@ def field_details(field_name: Literal['name', 'short_label', 'external_label', '
             "advanced": True
         }
 
+    elif field_name == 'description':
+        filed_type = {
+            "column": "description",
+            "label": "Description",
+            "type": "text",
+            "advanced": True
+        }
+
     else:
         raise ValueError(f'Field "{field_name}" not supported.')
 
@@ -74,7 +83,7 @@ class SampleSearcher(SearchHelperBase):
     def add_search_condition(self, match: EnumMatch, connector: EnumConnector, name: str | None = None,
                              short_label: str | None = None, external_label: str | None = None,
                              inventory_label: str | None = None, cas: str | None = None,
-                             private_note: str | None = None):
+                             private_note: str | None = None, description: str | None = None):
         """
         Adds a condition for each given field. Fields set to None are ignored.
 
@@ -86,15 +95,18 @@ class SampleSearcher(SearchHelperBase):
         :param inventory_label: inventory label
         :param cas: CAS number
         :param private_note: private note
+        :param description: description
 
         :return: the searcher itself
         """
         field_values = {"name": name, "short_label": short_label, "external_label": external_label,
-                        "inventory_label": inventory_label, "xref": cas, "content": private_note}
+                        "inventory_label": inventory_label, "xref": cas, "content": private_note,
+                        "description": description}
         return super().add_search_condition(match, connector, **field_values)
 
     def new_field(self, match: EnumMatch, connector: str,
-                  field_name: Literal['name', 'short_label', 'external_label', 'inventory_label', 'xref', 'content'],
+                  field_name: Literal['name', 'short_label', 'external_label', 'inventory_label', 'xref', 'content',
+                                      'description'],
                   value: str) -> dict:
         return new_base_field(match, connector, value) | {
             "table": "samples",

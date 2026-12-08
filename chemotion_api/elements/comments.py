@@ -6,13 +6,17 @@ from typing import Any
 from chemotion_api.connection import Connection, request_error
 
 #: The server's commentable types (``Comment::COMMENTABLE_TYPE``), keyed by the client's element
-#: type. LabIMotion generic elements are not commentable.
+#: type. LabIMotion generic elements are not commentable. A cell line sample is ``CellLine`` here
+#: (the server maps it to its ``CelllineSample`` record).
 COMMENTABLE_TYPES = {
     'sample': 'Sample',
     'reaction': 'Reaction',
     'wellplate': 'Wellplate',
     'screen': 'Screen',
     'research_plan': 'ResearchPlan',
+    'device_description': 'DeviceDescription',
+    'sequence_based_macromolecule_sample': 'SequenceBasedMacromoleculeSample',
+    'cell_line': 'CellLine',
 }
 
 #: Sections a comment can be attached to, per element type, as ``app/models/comment.rb`` defines
@@ -31,6 +35,19 @@ SECTIONS: dict[str, dict[str, str]] = {
     'research_plan': {'header': 'research_plan_header', 'properties': 'research_plan_research_plan',
                       'analyses': 'research_plan_analyses', 'attachments': 'research_plan_attachments',
                       'references': 'research_plan_references', 'metadata': 'research_plan_metadata'},
+    'device_description': {
+        'header': 'device_description_header', 'properties': 'device_description_properties',
+        'detail': 'device_description_detail', 'analyses': 'device_description_analyses',
+        'attachments': 'device_description_attachments', 'maintenance': 'device_description_maintenance'},
+    'sequence_based_macromolecule_sample': {
+        'header': 'sequence_based_macromolecule_sample_header',
+        'properties': 'sequence_based_macromolecule_sample_properties',
+        'analyses': 'sequence_based_macromolecule_sample_analyses',
+        'attachments': 'sequence_based_macromolecule_sample_attachments',
+        'references': 'sequence_based_macromolecule_sample_references',
+        'metadata': 'sequence_based_macromolecule_sample_metadata'},
+    'cell_line': {'header': 'cell_line_header', 'properties': 'cell_line_sample_properties',
+                  'analyses': 'cell_line_sample_analyses', 'references': 'cell_line_sample_references'},
 }
 
 PENDING = 'Pending'

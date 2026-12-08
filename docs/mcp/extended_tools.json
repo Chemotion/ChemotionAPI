@@ -1,0 +1,176 @@
+[
+  {
+    "name": "admin_devices",
+    "work_package": "M8.1",
+    "effect": "destructive",
+    "description": "Administer devices (instruments with their own accounts and data collectors)."
+  },
+  {
+    "name": "admin_groups",
+    "work_package": "M8.1",
+    "effect": "destructive",
+    "description": "Administer groups."
+  },
+  {
+    "name": "admin_ontologies",
+    "work_package": "M8.1",
+    "effect": "destructive",
+    "description": "Maintain the ontologies behind the term pickers (CHMO, RXNO, BAO)."
+  },
+  {
+    "name": "admin_support_links",
+    "work_package": "M8.1",
+    "effect": "destructive",
+    "description": "Edit the ELN's Info & support menu."
+  },
+  {
+    "name": "admin_system",
+    "work_package": "M8.1",
+    "effect": "destructive",
+    "description": "Look after the ELN server."
+  },
+  {
+    "name": "admin_user_access",
+    "work_package": "M8.1",
+    "effect": "destructive",
+    "description": "Change what a user may do or how they log in."
+  },
+  {
+    "name": "admin_users",
+    "work_package": "M8.1",
+    "effect": "destructive",
+    "description": "Administer user accounts."
+  },
+  {
+    "name": "compute_tasks",
+    "work_package": "M8.2",
+    "effect": "destructive",
+    "description": "Manage your quantum-chemistry compute tasks."
+  },
+  {
+    "name": "create_reaction",
+    "work_package": "M8.3",
+    "effect": "write",
+    "description": "Create a new reaction in one of your collections with optional fields and materials."
+  },
+  {
+    "name": "create_samples",
+    "work_package": "M8.3",
+    "effect": "write",
+    "description": "Create new samples in one of your collections, one per entry of `samples`: from SMILES, molfile or a name of the ELN solvent list, with optional form fields (as in update_sample) and an amount."
+  },
+  {
+    "name": "delete_collection",
+    "work_package": "M8.3",
+    "effect": "destructive",
+    "description": "Delete one of your own collections, by id or path."
+  },
+  {
+    "name": "delete_records",
+    "work_package": "M8.3",
+    "effect": "destructive",
+    "description": "Delete records of a collection the way the web client does: the ELN withdraws each from every collection you own and destroys it only when it is then in none."
+  },
+  {
+    "name": "download_file",
+    "work_package": "M8.3",
+    "effect": "read",
+    "description": "Download a stored file into a local directory, under its stored name: a file of a record's Attachments tab (attachment_id; wellplates, research plans and the like, samples and reactions have none), or of a dataset of one of its analyses (with analysis_id and dataset_id; list_files shows the ids)."
+  },
+  {
+    "name": "edit_predefined_text_templates",
+    "work_package": "M8.1",
+    "effect": "destructive",
+    "description": "Edit the predefined text templates every user can insert, and your own editor toolbar."
+  },
+  {
+    "name": "edit_reaction_materials",
+    "work_package": "M8.3",
+    "effect": "write",
+    "description": "Add materials to an existing reaction, or change the amount, equivalent, reference and waste flag of materials it already has (remove_materials removes them)."
+  },
+  {
+    "name": "export_records",
+    "work_package": "M8.3",
+    "effect": "read",
+    "description": "Export samples, reactions and wellplates of a collection to a local file."
+  },
+  {
+    "name": "get_structure_image",
+    "work_package": "M8.3",
+    "effect": "read",
+    "description": "Get the structure image of a sample (its stored image) or a reaction (its stored image, or the scheme the ELN renders from the reaction's current materials with kind reaction_scheme) as SVG."
+  },
+  {
+    "name": "import_samples",
+    "work_package": "M8.3",
+    "effect": "write",
+    "description": "Import samples from an SDF, MOL, CSV or XLSX file into one of your collections (the file is a path in the caller's Python environment; spreadsheets use the ELN's import template columns)."
+  },
+  {
+    "name": "list_instruments",
+    "work_package": "M8.2",
+    "effect": "read",
+    "description": "List the instrument names used in your analyses, as the analysis editor suggests them, for all records or one record type (`kind`)."
+  },
+  {
+    "name": "list_solvents",
+    "work_package": "M8.3",
+    "effect": "read",
+    "description": "List the names of the ELN's predefined solvents, which create_samples accepts as `solvent`."
+  },
+  {
+    "name": "locate_record",
+    "work_package": "M8.3",
+    "effect": "read",
+    "description": "Find where a saved record lives: its address in the web client, one collection it is in and, for a sample when asked, its measurements."
+  },
+  {
+    "name": "predict_reaction",
+    "work_package": "M8.2",
+    "effect": "read",
+    "description": "Predict a reaction with the ELN's inference server: direction `products` gives the likely products of reactants, `reactants` the likely reactants of products (retrosynthesis), from `smiles`."
+  },
+  {
+    "name": "record_history",
+    "work_package": "M8.3",
+    "effect": "destructive",
+    "description": "Read or revert the change history of a sample, reaction, research plan, screen or wellplate (generic elements have none)."
+  },
+  {
+    "name": "sample_tasks",
+    "work_package": "M8.2",
+    "effect": "destructive",
+    "description": "Manage weighing tasks that a lab device or app fulfils with scans of the balance."
+  },
+  {
+    "name": "scifinder_search",
+    "work_package": "M8.2",
+    "effect": "read",
+    "description": "Search SciFinder-n with your stored credential."
+  },
+  {
+    "name": "share_collection",
+    "work_package": "M8.3",
+    "effect": "destructive",
+    "description": "List, create, change or revoke shares of one of your collections, or accept an ownership offer."
+  },
+  {
+    "name": "simulate_nmr",
+    "work_package": "M8.2",
+    "effect": "read",
+    "description": "Simulate the 1H and 13C NMR spectra of a molecule (`molecule_id`) with nmrdb.org through the ELN."
+  },
+  {
+    "name": "spectra_process",
+    "work_package": "M8.2",
+    "effect": "destructive",
+    "description": "Process spectra with the ELN's ChemSpectra service."
+  },
+  {
+    "name": "transfer_collection_zip",
+    "work_package": "M8.3",
+    "effect": "write",
+    "description": "Export one of your collections as the ELN's native ZIP archive to a local path, or import such an archive."
+  }
+]

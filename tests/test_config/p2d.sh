@@ -32,7 +32,16 @@
 #   is left to `build <ref>`, so `test main` never picks up the pinned commit by accident.
 #
 # Environment: P2D_REMOTE (default ComPlat/chemotion_ELN on GitHub), P2D_DIR (clone scratch
-# space, default ~/.cache/chemotion-p2d), P2D_PIN_FILE (default eln-ref.env next to this script).
+# space, default ~/.cache/chemotion-p2d), P2D_PIN_FILE (default eln-ref.env next to this script),
+# P2D_SIBLINGS and P2D_NODE_IMAGE (for `build`, see "Siblings" below).
+#
+# Siblings: P2D_SIBLINGS="<name>=<git url>[#<ref>] ..." lists repositories an ELN branch takes from
+# next to its checkout (a Gemfile `path: '../<name>'`, a package.json `link:../<name>/...`). Each
+# is cloned at <ref> (default: its default branch) and copied into the image as /chemotion/<name>
+# before the ELN's bundle and yarn installs. A sibling with frontend/yarn.lock has its frontend
+# built first (`yarn install --frozen-lockfile && yarn build` in P2D_NODE_IMAGE, default
+# node:22-bookworm-slim). Its frontend/node_modules then points at the ELN's node_modules, so the
+# linked package and the ELN share one copy of react and the other peer dependencies.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -137,6 +146,55 @@ resolve_pin() {
     fi
 }
 
+# --- siblings: repositories the ELN takes from next to its checkout ---------------------------
+
+NODE_IMAGE="${P2D_NODE_IMAGE:-node:22-bookworm-slim}"
+SIBLING_LABELS=()
+
+# Clone each P2D_SIBLINGS entry into <eln>/p2d-siblings/<name>, build its frontend, and write a copy
+# of the ELN's Dockerfile.p2d to <dockerfile> that puts the siblings at /chemotion/<name> right after
+# the first `WORKDIR /chemotion/app`, i.e. before any bundle or yarn install.
+add_siblings() {
+    local eln="$1" dockerfile="$2" spec name url ref dir sha steps=""
+    mkdir -p "${eln}/p2d-siblings"
+    for spec in ${P2D_SIBLINGS}; do
+        name="${spec%%=*}" url="${spec#*=}" ref=""
+        if [[ "$url" == *'#'* ]]; then ref="${url##*#}" url="${url%#*}"; fi
+        [[ "$name" =~ ^[A-Za-z0-9_.-]+$ ]] && [ "$url" != "$spec" ] && [ -n "$url" ] \
+            || die "P2D_SIBLINGS entry '${spec}': use <name>=<git url>[#<ref>]"
+        dir="${eln}/p2d-siblings/${name}"
+        echo "p2d: cloning sibling ${name} ${ref:-(default branch)} from ${url}"
+        if ! git clone -q --depth 1 ${ref:+--branch "$ref"} "$url" "$dir" 2>/dev/null; then
+            # A commit, not a branch or tag: fetch it as one.
+            [ -n "$ref" ] || die "cannot clone ${url}"
+            rm -rf "$dir"
+            git init -q "$dir"
+            git -C "$dir" remote add origin "$url"
+            git -C "$dir" fetch -q --depth 1 origin "$ref" || die "cannot fetch ${ref} from ${url}"
+            git -C "$dir" checkout -q FETCH_HEAD
+        fi
+        sha="$(git -C "$dir" rev-parse HEAD)"
+        rm -rf "${dir}/.git"
+        steps+="COPY p2d-siblings/${name} /chemotion/${name}"$'\n'
+        if [ -f "${dir}/frontend/yarn.lock" ]; then
+            echo "p2d: building ${name}/frontend in ${NODE_IMAGE}"
+            docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "${dir}/frontend:/w" -w /w "$NODE_IMAGE" \
+                sh -c 'yarn install --frozen-lockfile --non-interactive && yarn build' \
+                || die "building ${name}/frontend failed"
+            rm -rf "${dir}/frontend/node_modules"
+            steps+="RUN ln -sfn \"\${NODE_PATH%/}\" /chemotion/${name}/frontend/node_modules"$'\n'
+        fi
+        SIBLING_LABELS+=(--label "p2d.sibling.${name}=${url}#${sha}")
+        echo "p2d: sibling ${name} @ ${sha:0:7}"
+    done
+    P2D_STEPS="$steps" awk '
+        { print }
+        !done && /^WORKDIR \/chemotion\/app[[:space:]]*$/ { printf "%s", ENVIRON["P2D_STEPS"]; done = 1 }
+        END { if (!done) exit 1 }
+    ' "${eln}/Dockerfile.p2d" > "$dockerfile" \
+        || die "Dockerfile.p2d has no 'WORKDIR /chemotion/app' to put the siblings after"
+}
+
 # The image name of the pinned build: <branch|tag|commit>-<short sha>.
 pin_name() { printf '%s' "${PIN_BRANCH:-${PIN_TAG:-commit}}"; }
 pin_image() { echo "${IMAGE_REPO}:$(tag_of "$(pin_name)")-${PIN_COMMIT:0:7}"; }
@@ -170,10 +228,14 @@ cmd_build() {
     [ -f "${work}/eln/Dockerfile.p2d" ] || die "${ref} has no Dockerfile.p2d (it exists from ELN v3.1.0-rc on)"
     [ "$(wc -l < "${work}/eln/.git/shallow")" -eq 1 ] || die "expected one commit in .git/shallow"
 
-    local sha tag
+    local sha tag dockerfile="${work}/eln/Dockerfile.p2d"
     sha="$(git -C "${work}/eln" rev-parse HEAD)"
     [ -z "$commit" ] || [ "$sha" = "$commit" ] || die "fetched ${sha}, expected ${commit}"
     sha="${sha:0:7}"
+    if [ -n "${P2D_SIBLINGS:-}" ]; then
+        dockerfile="${work}/Dockerfile.p2d"
+        add_siblings "${work}/eln" "$dockerfile"
+    fi
     tag="$(tag_of "$ref")"
     # The plain :<ref> tag means "the current tip of <ref>"; a pinned commit must not take it.
     local tags=(-t "${IMAGE_REPO}:${tag}-${sha}")
@@ -181,7 +243,8 @@ cmd_build() {
     echo "p2d: building ${IMAGE_REPO}:${tag}-${sha} (first build ~45 min)"
     DOCKER_BUILDKIT=1 docker build --progress=plain \
         --build-arg "REMOTE=${REMOTE}" \
-        -f "${work}/eln/Dockerfile.p2d" \
+        -f "$dockerfile" \
+        "${SIBLING_LABELS[@]}" \
         "${tags[@]}" \
         "${work}/eln"
     if [ -n "$pinned" ]; then
@@ -263,5 +326,5 @@ case "${1:-}" in
            if [ -n "${1:-}" ]; then image_of "$1"
            elif [ -f "$PIN_FILE" ]; then resolve_pin; pin_image
            else image_of main; fi ;;
-    *) sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

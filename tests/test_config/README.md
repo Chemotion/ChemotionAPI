@@ -130,6 +130,37 @@ just stack-p2d main
 just stack-p2d-down
 ```
 
+### An ELN branch with sibling repositories: the MCP build
+
+Some ELN branches take code from a repository next to their checkout: a Gemfile entry
+`path: '../<name>'`, or a `package.json` entry `link:../<name>/...`. A plain p2d build has only the
+ELN repo and fails at `bundle install`. `P2D_SIBLINGS` lists such repositories for `build`:
+
+```bash
+P2D_REMOTE=<ELN fork> P2D_SIBLINGS="<name>=<git url>[#<ref>] ..." bash tests/test_config/p2d.sh build <ref>
+```
+
+Each sibling is cloned at `<ref>` (default: its default branch) and copied into the image as
+`/chemotion/<name>`, before the ELN's bundle and yarn installs. If it has `frontend/yarn.lock`,
+its frontend is built first, with `yarn install --frozen-lockfile && yarn build` in
+`P2D_NODE_IMAGE` (default `node:22-bookworm-slim`). Its `frontend/node_modules` then points at
+the ELN's `node_modules`, so the linked package and the ELN share one copy of React and the other
+peer dependencies. Each sibling's URL and commit are recorded as an image label
+(`p2d.sibling.<name>`). Private repositories need git credentials on the host, as for any clone.
+
+The branch with the `chemotion_mcp` gem has recipes of its own:
+
+```bash
+just stack-p2d-mcp-build             # adambasha0/chemotion_ELN_megorei @ mcp-gem-integration,
+                                     # with adambasha0/chemotion_mcp @ main as ../chemotion_mcp
+just stack-p2d-mcp                   # reset the p2d stack from the seed, run every test against it
+just stack-p2d-mcp -m integration -q # or pass your own pytest arguments
+just mcp_eln_ref=<branch> stack-p2d-mcp-build   # another branch; also mcp_eln_remote, mcp_siblings
+```
+
+The image is `chemotion-eln-p2d:<mcp_eln_ref>`. A rebuild picks up new commits of both
+repositories.
+
 ### The tested ELN: `eln-ref.env`
 
 [`eln-ref.env`](eln-ref.env) records the chemotion_ELN source the suite was last run green

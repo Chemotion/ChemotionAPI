@@ -6,7 +6,8 @@ from chemotion_api.search.utils import EnumMatch, EnumConnector, new_base_field
 
 
 def field_details(field_name: Literal[
-    'name', 'short_label', 'temperature', 'status', 'conditions', 'rxno', 'duration', 'content']):
+    'name', 'short_label', 'temperature', 'status', 'conditions', 'rxno', 'duration', 'content',
+    'description', 'observation']):
     unit = ''
     if field_name == 'name':
         filed_type = {
@@ -78,6 +79,22 @@ def field_details(field_name: Literal[
             "advanced": True
         }
 
+    elif field_name == 'description':
+        filed_type = {
+            "column": "plain_text_description",
+            "label": "Description",
+            "type": "text",
+            "advanced": True
+        }
+
+    elif field_name == 'observation':
+        filed_type = {
+            "column": "plain_text_observation",
+            "label": "Additional Information",
+            "type": "text",
+            "advanced": True
+        }
+
     else:
         raise ValueError(f'Field "{field_name}" not supported.')
 
@@ -97,7 +114,8 @@ class ReactionSearcher(SearchHelperBase):
                              short_label: str | None = None, status: str | None = None,
                              conditions: str | None = None, reaction_type: str | None = None,
                              temperature_in_c: float | None = None, duration_in_sec: int | None = None,
-                             private_note: str | None = None):
+                             private_note: str | None = None, description: str | None = None,
+                             observation: str | None = None):
         """
         Adds a condition for each given field. Fields set to None are ignored.
 
@@ -111,16 +129,19 @@ class ReactionSearcher(SearchHelperBase):
         :param temperature_in_c: temperature in °C
         :param duration_in_sec: duration in seconds
         :param private_note: private note
+        :param description: description (plain text of the rich-text field)
+        :param observation: additional information (plain text of the rich-text field)
 
         :return: the searcher itself
         """
         field_values = {"name": name, "short_label": short_label, "temperature": temperature_in_c,
                         "status": status, "conditions": conditions, "rxno": reaction_type, "duration": duration_in_sec,
-                        "content": private_note}
+                        "content": private_note, "description": description, "observation": observation}
         return super().add_search_condition(match, connector, **field_values)
 
     def new_field(self, match: EnumMatch, connector: str, field_name: Literal[
-        'name', 'short_label', 'temperature', 'status', 'conditions', 'rxno', 'duration', 'content'],
+        'name', 'short_label', 'temperature', 'status', 'conditions', 'rxno', 'duration', 'content',
+        'description', 'observation'],
                   value: str) -> dict:
         return new_base_field(match, connector, value) | {
             "table": "reactions",
