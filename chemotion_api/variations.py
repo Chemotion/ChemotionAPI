@@ -16,6 +16,7 @@ Usage::
 """
 import itertools
 import statistics
+from collections import Counter
 from collections.abc import Iterable
 from typing import Any
 
@@ -172,14 +173,20 @@ def add_runs(reaction: Reaction, runs: list[dict[str, Any]]) -> list[int]:
     :func:`apply_run`).
 
     :return: the ids of the new rows
-    :raises ValueError: if a run refers to a sample that is no material or a unit the material cannot have
+    :raises ValueError: if a run refers to a sample that is no material or a unit the material cannot have; the
+        rows added by this call are removed again, so a later ``save()`` does not write half-set rows
     """
-    ids = []
-    for run in runs:
-        variation = reaction.variations.add_new()
-        apply_run(variation, run)
-        ids.append(variation.id)
-    return ids
+    added: list[Variation] = []
+    try:
+        for run in runs:
+            variation = reaction.variations.add_new()
+            added.append(variation)
+            apply_run(variation, run)
+    except Exception:
+        for variation in added:
+            reaction.variations.remove(variation)
+        raise
+    return [variation.id for variation in added]
 
 
 def edit_rows(reaction: Reaction, edits: list[dict[str, Any]]) -> dict[str, list[int]]:
@@ -199,6 +206,9 @@ def edit_rows(reaction: Reaction, edits: list[dict[str, Any]]) -> dict[str, list
     doubled = sorted({i for i in ids if ids.count(i) > 1})
     if doubled:
         raise ValueError(f'Rows {doubled} are edited more than once; give one edit per row. Nothing was changed.')
+    bad = [e.get('action') for e in edits if e.get('action') not in ('set', 'delete')]
+    if bad:
+        raise ValueError(f"Unknown action {bad[0]!r}; use 'set' or 'delete'. Nothing was changed.")
     done: dict[str, list[int]] = {'updated': [], 'deleted': []}
     for edit in edits:
         action = edit.get('action')
@@ -371,7 +381,8 @@ def series_table(reactions: list[Reaction]) -> dict[str, Any]:
     first. Row columns: ``row``, then for variations ``temperature_c``, ``duration_s``, ``notes`` and per material
     ``<short_label> g``, ``<short_label> mmol`` and ``<short_label> eq`` or ``<short_label> yield_%``; for reactions
     ``name``, the reference's ``reference g`` / ``reference mmol``, the first product's ``product g``, ``product
-    mmol`` and ``yield_%``, and the ``eq`` of every other starting material and reactant.
+    mmol`` and ``yield_%``, and the ``eq`` of every other starting material and reactant. Where several
+    materials share a short label (every reactant is ``reactant``), ``#<sample id>`` is added to it.
 
     :raises ValueError: for no reaction, or one reaction without variation rows
     """
@@ -393,11 +404,19 @@ def series_table(reactions: list[Reaction]) -> dict[str, Any]:
     return {'kind': kind, 'columns': ordered, 'varying': varying, 'rows': rows}
 
 
+def _column_labels(labels: list[Any], ids: list[Any]) -> list[str]:
+    """The column label of each material: its short label, with ``#<sample id>`` added where several materials
+    share it (the ELN labels every reactant ``reactant`` and every solvent ``solvent``), so no column is lost."""
+    counts = Counter(labels)
+    return [f'{label} #{sample_id}' if counts[label] > 1 else str(label) for label, sample_id in zip(labels, ids)]
+
+
 def _variation_row(numbers: dict[str, Any]) -> dict[str, Any]:
     row: dict[str, Any] = {'row': numbers['name'], 'temperature_c': numbers['temperature'],
                            'duration_s': numbers['duration'], 'notes': numbers['notes']}
-    for material in numbers['materials']:
-        label = material['short_label']
+    materials = numbers['materials']
+    labels = _column_labels([m['short_label'] for m in materials], [m['sample_id'] for m in materials])
+    for material, label in zip(materials, labels):
         if material['role'] == 'solvents':
             row[f'{label} ml'] = material['volume_ml']
             continue
@@ -427,7 +446,8 @@ def _reaction_row(reaction: Reaction) -> dict[str, Any]:
                 'product': None if product is None else product.properties['short_label'],
                 'product g': grams(product), 'product mmol': mmol(product),
                 'yield_%': None if product is None or product.equivalent is None else product.equivalent * 100})
-    for sample in [*reaction.starting_materials, *reaction.reactants]:
-        if sample is not reference:
-            row[f"eq {sample.properties['short_label']}"] = sample.equivalent
+    others = [s for s in [*reaction.starting_materials, *reaction.reactants] if s is not reference]
+    labels = _column_labels([s.properties['short_label'] for s in others], [s.id for s in others])
+    for sample, label in zip(others, labels):
+        row[f'eq {label}'] = sample.equivalent
     return row
