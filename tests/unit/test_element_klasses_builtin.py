@@ -21,7 +21,10 @@ def _instance(body=None):
 def test_builtin_types_are_present_without_klasses_json_entries():
     classes = _instance().all_element_classes
     for name in registered_element_types():
-        assert classes[name] == {'name': name, 'label': name, 'is_generic': False}
+        label = name.replace('_', ' ').title()           # the ELN's own label (name.titleize)
+        assert classes[name]['name'] == name
+        assert classes[name]['label'] == label
+        assert classes[name]['is_generic'] is False
     assert classes['wrk']['id'] == 7                      # server entries stay untouched
     assert classes['generic_element']['is_generic'] is True
 

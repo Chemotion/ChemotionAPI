@@ -7,6 +7,17 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 
 ### Fixed
 
+- A reaction's start and stop times are read and written day first, as the ELN stores them
+  (`DD/MM/YYYY hh:mm:ss`): `17/11/2026 18:45:00` is 17 November. They were read month first, so
+  a day above 12 did not parse and every save of the reaction deleted both times, and a day of
+  12 or below had day and month swapped. A time left unchanged is saved back as exactly the text
+  loaded; a stored text in another format stays a `str` in `properties` and is saved back
+  unchanged instead of being deleted. A `date` is written as its midnight, and a text set in the
+  ELN's format counts for the duration. Times saved by an earlier version of this client were
+  written month first and now read (as in the ELN) with day and month swapped: check them (#72).
+- A built-in element type the server's list (`/api/v1/generic_elements/klasses.json`) leaves
+  out now has the ELN's label, description and icon (`Sample`, `ELN Sample`, `icon-sample`), not
+  its name as label (`sample`), so it reads the same whether the server lists it or not (#71).
 - `Admin.fetchUsers()` called `/api/v1/admin_user/listUsers/all.json`, which ELN 4.0.x answers
   with 404. It now reads `GET /api/v1/admin/users` and also returns the accounts it sorted into
   `users`, `admins`, `devices` and `groups` (ELN 4.0.2 lists every kind of account there).
@@ -48,7 +59,7 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
   `import_wellplate_spreadsheet`, `edit_screen_contents`, `design_experiments`,
   `create_variation_screen`, `edit_variation_rows`, `analyze_screen`, `reaction_series_table`.
 - Fixed: the built-in element types are always known, also when the server's `klasses.json`
-  leaves them out (#71).
+  leaves them out (#71; with the ELN's label, see Fixed above).
 - Fixed: a reaction's product yield is capped at 100 % and solvents get an equivalent, as in the
   ELN; `Sample.max_amount`, gas TON and TOF.
 - Fixed: setting a reaction's reference sample compared materials by id, so every unsaved material
