@@ -135,7 +135,7 @@ authenticated `chemotion_api.Instance`; it leaves its value in `result`.
 ```bash
 pip install 'chemotion-api[mcp]'
 chemotion_api mcp              # the 71 minimum tools
-chemotion_api mcp --extended   # also the extended tools (none yet)
+chemotion_api mcp --extended   # also the 29 extended tools (docs/mcp/extended_tools.json)
 ```
 
 Supported versions: this is the 4.0.x line, tested against ELN 4.0.2 (version scheme in
@@ -157,7 +157,7 @@ Client configuration (Claude Code `.mcp.json`, Claude Desktop and most other cli
 Example: `get_reaction` with `{"id": 42}` returns
 
 ```python
-# chemotion_api 402.0.1-rc.1 · get_reaction (read)
+# chemotion_api <installed version> · get_reaction (read)
 result = instance.get_reaction(42)
 ```
 
