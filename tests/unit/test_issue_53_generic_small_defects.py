@@ -56,6 +56,25 @@ def test_input_group_refuses_a_changed_label_part():
     assert field['sub_fields'][0] == {'id': 'a', 'type': 'label', 'value': 'Mass'}
 
 
+def test_a_changed_label_part_after_an_editable_part_leaves_the_field_unchanged():
+    field = {'type': 'input-group', 'field': 'group', 'label': 'Group', 'sub_fields': [
+        {'id': 'b', 'type': 'text', 'value': '12'},
+        {'id': 'a', 'type': 'label', 'value': 'Mass'},
+    ]}
+    before = copy.deepcopy(field)
+    with pytest.raises(ValueError, match=r'"Group": part 2 is the fixed label'):
+        clean_generic_field(field, ['15', 'Volume'])
+    assert field == before
+
+
+@pytest.mark.parametrize('value', ['Mass', None, {'a': 1}, ['Mass', '15', 'extra']])
+def test_an_input_group_value_that_is_not_its_list_of_parts_names_the_field(value):
+    field = copy.deepcopy(INPUT_GROUP)
+    with pytest.raises(ValueError, match=r'"Group"'):
+        clean_generic_field(field, value)
+    assert field == INPUT_GROUP
+
+
 def test_an_unchanged_label_part_without_a_value_is_left_as_stored():
     field = copy.deepcopy(INPUT_GROUP)
     del field['sub_fields'][0]['value']
