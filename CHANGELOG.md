@@ -1,9 +1,12 @@
 # Changelog
 
-The version scheme tracks the server: `401.x.y` ↔ ELN 4.0.x (from 4.0.1; 401.1.2 is tested
-against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
+The version scheme tracks the server: `402.x.y` and `401.x.y` ↔ ELN 4.0.x (`401` from 4.0.1,
+`402` tested against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 
-## Unreleased
+## 402.1.0-rc.1 — MCP server; client fixes from `chemotion/main`
+
+Adds the MCP server (`chemotion_api mcp`, M1–M8 below) and the client modules its tools use, and
+brings the 4.0.x line level with `feature/mcp`. Tested against ELN 4.0.2.
 
 ### Fixed
 
@@ -16,6 +19,20 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 - `User.populate()` let the combined `name` overwrite `first_name` when the ELN sent `name` after
   `first_name`. A non-empty `first_name` now wins, whatever the key order.
 - `User.populate()` turned every empty string (e.g. an empty `email`) into `{}`. It now stays `''`.
+- **Research plans:** every error path of the research-plan calls (drawing upload, metadata,
+  table schemas) raised `NameError`, because `request_error` was not imported.
+- **Unsaved collections:** `metadata()`, `save_metadata()`, `take_ownership()`, `gate_token()`,
+  `register_gate()` and the transmit calls sent requests to `/collections/None/…`. They now raise
+  `ValueError` first, as the split calls do.
+- **Reports:** `create_report(wait=True)` could return an archive that was listed but not yet
+  downloadable.
+- **Compute tasks:** `submit_compute_task()` could return an earlier task of the sample instead of
+  the new one.
+
+### Test stack
+
+- `just stack-p2d-build`, `just stack-p2d` and `just stack-p2d-down` (`tests/test_config/p2d.sh`,
+  `eln-ref.env`) build and run an unreleased ELN from its p2d image, to test ahead of a release.
 
 ### MCP server (M1)
 
@@ -116,58 +133,38 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
     `transfer_collection_zip`, `get_structure_image`, `download_file`, `share_collection`.
 - Tools that write local files refuse an existing file; `overwrite` needs `confirm`.
 
-## 403.0.1-rc.1 — `chemotion/main` rebuilt on the 401.1.2 line
+## 402.0.1 — LabIMotion templates the web UI writes
 
-`chemotion/main`, the line for unreleased ELN `main`, now carries everything on `main` up to
-401.1.2: the milestones M0–M7 as ported and fixed there, the robustness work, the refusal of
-changes the ELN would drop, Triethylamine and the one-reaction-per-sample guard. Where the two
-lines had built the same feature differently, `main`'s API is kept.
+### Fixed
 
-### Removed: `chemotion/main` API that `main` built differently
+- **LabIMotion templates:** templates the ELN web UI writes stay readable, including its newer
+  field types ([#58]).
+- **Table columns** of type formula-field, number and select-multi ([#61]).
+- **Layer conditions and number sub-fields:** review fixes ([#46]).
+- **Skill:** the screen API in the bundled `chemotion-api` skill.
 
-Scripts written against earlier `chemotion/main` builds have to move to `main`'s API:
+## 402.0.0 — robustness fixes
 
-- **Collections:** `RootCollection.export_collections()` and `import_collections()`,
-  `Collection.export()`, `chemotion_api.collection.export_collections()`. Use
-  `Collection.export_zip()` and `Instance.import_zip()`.
-- **Screens:** `add_wellplate()`, `remove_wellplate()`, `add_research_plan()`,
-  `remove_research_plan()`, `new_research_plan()`. Edit `screen.wellplate_ids` and
-  `screen.research_plan_ids`, then save the screen.
-- **User labels:** `AbstractCollection.update_user_labels()`, `User.save_user_label()`.
-- **SBMM samples:** the module `chemotion_api.elements.sbmm` (`SbmmSample`, `SbmmUpdateNotAllowed`,
-  `load_macromolecule`, `search_macromolecules`, `macromolecule_attributes`, `request_change`),
-  `Instance.get_macromolecule()`, `Instance.search_macromolecules()`. Use
-  `chemotion_api.elements.sbmm_sample`.
-- **Cell lines:** `CellLine.split()`, `copy()`, `attachments`, `material_id`, `clean_data()`;
-  `chemotion_api.elements.cell_line.load_material()` and `material_names()`;
-  `Instance.cell_line_materials()`.
-- **Chemicals:** `AbstractElement.chemical`, `save_chemical()`, `attach_safety_sheet()`,
-  `save_vendor_safety_sheet()`; `chemotion_api.chemicals.Chemical`, `load_chemical()`,
-  `save_chemical()`. Safety sheets go through `attach_safety_sheet()` and
-  `save_vendor_safety_sheet()` in `chemotion_api.chemicals`; `Chemical` is in
-  `chemotion_api.elements.sample`.
-- **Devices:** `Admin.add_device()`, `AdminMenu.create_device()` and `greate_device()`,
-  `DeviceManager.create_new_device()` and `get_jwt_for_device()`, `Device.get_jwt()`. Use
-  `Admin.create_device()`.
-- **Device descriptions:** `ancestor_ids`, `download_analyses()`, `Instance.device_ontologies()`,
-  `chemotion_api.elements.device_description.ontologies()`.
+### Fixed
 
-### Fixed (also missing on `main`)
-
-- **Research plans:** every error path of the research-plan calls (drawing upload, metadata,
-  table schemas) raised `NameError`, because `request_error` was not imported.
-- **Unsaved collections:** `metadata()`, `save_metadata()`, `take_ownership()`, `gate_token()`,
-  `register_gate()` and the transmit calls sent requests to `/collections/None/…`. They now raise
-  `ValueError` first, as the split calls do.
-- **Reports:** `create_report(wait=True)` could return an archive that was listed but not yet
-  downloadable.
-- **Compute tasks:** `submit_compute_task()` could return an earlier task of the sample instead of
-  the new one.
-
-### Test stack
-
-- **p2d stays on this line:** `just stack-p2d-build`, `just stack-p2d`, `just stack-p2d-down`,
-  `tests/test_config/p2d.sh` and `eln-ref.env`. `main` tests against tagged releases only.
+- **Generic values:** select-multi and datetime-range are read and written, partial records are
+  kept, null range parts and built-in segment names are handled ([#42]).
+- **Gas reactions:** feedstock and gas product amounts are computed as the ELN does ([#37]).
+- **Samples:** an unset density or molarity counts as unknown in amount conversions ([#36]).
+- **Lists and reactions:** an `ElementSet` slice is read from the page that holds its start,
+  `TypedList` slice assignment checks each item, and a reaction's variations and a research plan's
+  `json_data` are kept until saved ([#44]).
+- **LabIMotion:** a select condition is chosen by its label, conditions can be cleared, and an
+  input-group number accepts negative numbers and exponents ([#46]).
+- **Lookups:** a built-in type is refused in `get_generic_by_name()`, `get_json_ld_id()` compares
+  the whole origin, and a generic template that cannot be loaded raises a clear error, also from
+  `field()` and workflows ([#48]).
+- **Robustness** ([#50]): uploads say which upload failed; `get_next_shot_label` is callable (the
+  old instance call still works); a temperature below absolute zero keeps its sign; a research
+  plan table's 27th column gets an id; refused profile saves and deletes raise; bare `except`
+  clauses are narrowed.
+- **Smaller fixes:** null entries in a molecule's CAS list ([#23]), `python-magic` is imported only
+  to detect a MIME type ([#24]), research plan tables keep `columnStates` on save ([#25]).
 
 ## 401.1.2 — tested against ELN 4.0.2; Triethylamine; a sample is in a reaction only once
 
@@ -351,6 +348,18 @@ verify the element's `klass_name` and raise `ValueError` naming both types.
 Reported by **@SebaWitt** against 312.0 / ELN 3.1.2, and confirmed still present on ELN v4.0.1.
 
 [#14]: https://github.com/Chemotion/chemotionapi/issues/14
+[#23]: https://github.com/Chemotion/chemotionapi/issues/23
+[#24]: https://github.com/Chemotion/chemotionapi/issues/24
+[#25]: https://github.com/Chemotion/chemotionapi/issues/25
+[#36]: https://github.com/Chemotion/chemotionapi/issues/36
+[#37]: https://github.com/Chemotion/chemotionapi/issues/37
+[#42]: https://github.com/Chemotion/chemotionapi/issues/42
+[#44]: https://github.com/Chemotion/chemotionapi/issues/44
+[#46]: https://github.com/Chemotion/chemotionapi/issues/46
+[#48]: https://github.com/Chemotion/chemotionapi/issues/48
+[#50]: https://github.com/Chemotion/chemotionapi/issues/50
+[#58]: https://github.com/Chemotion/chemotionapi/issues/58
+[#61]: https://github.com/Chemotion/chemotionapi/issues/61
 
 ### Transport: reads are retried, writes are not, credentials stay on your server
 
