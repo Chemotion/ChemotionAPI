@@ -12,8 +12,10 @@ _DOI = re.compile(r'(?:\s*10\.)(\S+)/(\S+)')
 
 #: Reference types (``litype``) the server accepts; ``citedOwn`` is the UI's default.
 REFERENCE_TYPES = ('citedOwn', 'citedRef', 'referTo', 'literatureOfSource', 'additionalLiterature')
-#: Element types that take references: the built-in ones (``API::ELEMENT_CLASS``).
-REFERENCEABLE_TYPES = ('sample', 'reaction', 'wellplate', 'screen', 'research_plan')
+#: Element types that take references: the built-in ones (``API::ELEMENT_CLASS``). For a cell line
+#: sample the server files the reference on its cell line material.
+REFERENCEABLE_TYPES = ('sample', 'reaction', 'wellplate', 'screen', 'research_plan', 'device_description',
+                       'sequence_based_macromolecule_sample', 'cell_line')
 
 
 @dataclass

@@ -927,6 +927,52 @@ class Sample(AbstractElement):
         return None if math.isnan(converted) else converted  # NaN: not convertible
 
     @property
+    def max_amount(self) -> float | None:
+        """The theoretical maximum mass in g of a product, as the ELN's ``maxAmount``.
+
+        ``n(reference) * coefficient ratio * molecular weight / purity``: what 100 % yield would
+        weigh. ``None`` for any role but a (non-gas) product, without a reference amount, or
+        without a molecular weight.
+        """
+        if self.role_in_reaction != 'products' or self.gas_type == GasType.GAS:
+            return None
+        reference = self.reaction.reference_sample
+        if reference is None:
+            return None
+        ref_mol = reference.mol
+        weight = self.molecule.get('molecular_weight')
+        if ref_mol is None or not weight:
+            return None
+        ratio = (self.properties['coefficient'] or 1.0) / (reference.properties['coefficient'] or 1.0)
+        return ref_mol * ratio * weight / (self.properties['purity'] or 1.0)
+
+    def calculate_turnover_number(self) -> float | None:
+        """The turnover number of a gas product: its amount in mol over the catalyst's (ELN ``TON``).
+
+        :return: the number, or ``None`` if this is no gas product, the reaction has no catalyst, or
+            an amount is missing or zero. (The stored ``gas_phase_data['turnover_number']`` is what
+            the ELN last saved; this is computed from the amounts now.)
+        """
+        if self.gas_type != GasType.GAS or self.reaction is None:
+            return None
+        catalyst = self.reaction.get_catalyst()
+        gas_mol = self.mol
+        catalyst_mol = None if catalyst is None else catalyst.mol
+        if not gas_mol or not catalyst_mol:
+            return None
+        return gas_mol / catalyst_mol
+
+    def calculate_turnover_frequency(self) -> float | None:
+        """The turnover frequency of a gas product in TON per hour: :meth:`calculate_turnover_number`
+        over the reaction time of the gas data. ``None`` if either is missing or the time is zero."""
+        ton = self.calculate_turnover_number()
+        gas_data = self.properties.get('gas_phase_data')
+        hours = None if gas_data is None else gas_data.time_in_h
+        if not ton or not hours:
+            return None
+        return ton / hours
+
+    @property
     def equivalent(self) -> float:
         """The molar equivalent of the sample relative to the reaction's reference sample."""
         return self.properties['equivalent']
@@ -951,7 +997,7 @@ class Sample(AbstractElement):
         else its molecule's; ``None`` if there is neither."""
         if self._svg_file:
             return f'/images/samples/{self._svg_file}'
-        molecule_svg = self.molecule['molecule_svg_file'] if self.molecule is not None else None
+        molecule_svg = self.molecule.get('molecule_svg_file') if self.molecule is not None else None
         return f'/images/molecules/{molecule_svg}' if molecule_svg else None
 
     def components(self) -> list[Component]:
@@ -1113,12 +1159,17 @@ class Sample(AbstractElement):
 
     def load_image(self) -> Response:
         """
-        Loads the sample structure as svg image
+        Loads the sample structure as svg image: the sample's own image, else its molecule's
+        (:attr:`svg_path`; a sample whose structure was just changed has no image of its own).
 
         :return: Response with the svg as content
+        :raises ValueError: if neither the sample nor its molecule has an image
+        :raises ConnectionError: if the image cannot be fetched
         """
 
-        image_url = f"/images/samples/{self._svg_file}"
+        image_url = self.svg_path
+        if image_url is None:
+            raise ValueError(f'{self} has no structure image.')
         res = self._session.get(image_url)
         if res.status_code != 200:
             raise ConnectionError(f'{res.status_code} -> {res.text}')

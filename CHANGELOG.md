@@ -3,6 +3,172 @@
 The version scheme tracks the server: `401.x.y` ↔ ELN 4.0.x (from 4.0.1; 401.1.2 is tested
 against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 
+## Unreleased
+
+### Fixed
+
+- `Admin.fetchUsers()` called `/api/v1/admin_user/listUsers/all.json`, which ELN 4.0.x answers
+  with 404. It now reads `GET /api/v1/admin/users` and also returns the accounts it sorted into
+  `users`, `admins`, `devices` and `groups` (ELN 4.0.2 lists every kind of account there).
+- `Admin.create_person()` returned the record of the name search: no email, and the full name as
+  the first name. It now loads the new account by id. A rejected account (the ELN answers `201`
+  with an `error`) raises `ConnectionError`.
+- `User.populate()` let the combined `name` overwrite `first_name` when the ELN sent `name` after
+  `first_name`. A non-empty `first_name` now wins, whatever the key order.
+- `User.populate()` turned every empty string (e.g. an empty `email`) into `{}`. It now stays `''`.
+
+### MCP server (M1)
+
+- `chemotion_api mcp` starts a stdio MCP server (optional extra `chemotion-api[mcp]`, MCP Python SDK
+  2.x). Its tools return Python source to run with an authenticated `instance`; the server never
+  contacts the ELN. Importing `chemotion_api` does not need the SDK.
+- `chemotion_api.mcp.render.lit()` encodes user values as checked Python literals; the tool catalog
+  (`chemotion_api.mcp.catalog`) validates arguments against closed JSON schemas.
+- First tool: `get_reaction`.
+
+### MCP server (M2): collections, records, search and annotations
+
+- Tools `list_collections`, `get_collection`, `get_collection_graph`, `create_collection`,
+  `update_collection`, `check_selection_rights`, `add_elements_to_collection`, `organize`,
+  `list_elements`, `get_elements`, `create_elements`, `update_records`, `split_elements`,
+  `search_elements`, `search_text`, `search_advanced`, `search_structure`,
+  `find_similar_reactions`, `add_comment`, `add_literature`, `edit_notes`, `list_labels`.
+- Client: `Collection.graph()` (the sample explorer graph), `Collection.check_selection_rights()`,
+  `Collection.split_cell_lines()`, `Instance.search_elements()` and `Instance.find_by_code()`,
+  `Instance.search_advanced()` for eight element types, `find_reactions_by_structure()` with a
+  role filter; comments and literature on device descriptions, macromolecule samples and cell
+  lines.
+
+### MCP server (M3): samples, reactions and experiment records
+
+- Tools `get_sample`, `update_sample`, `change_sample_structure`, `get_reaction` (now plain data),
+  `remove_materials`, `calculate_stoichiometry`, `scale_reaction`, `get_research_plan`,
+  `create_research_plan`, `edit_research_plan_body`, `list_table_layouts`, `get_wellplate`,
+  `create_wellplate`, `assign_wells`, `remove_well_samples`, `edit_readout_titles`,
+  `import_wellplate_spreadsheet`, `edit_screen_contents`, `design_experiments`,
+  `create_variation_screen`, `edit_variation_rows`, `analyze_screen`, `reaction_series_table`.
+- Fixed: the built-in element types are always known, also when the server's `klasses.json`
+  leaves them out (#71).
+- Fixed: a reaction's product yield is capped at 100 % and solvents get an equivalent, as in the
+  ELN; `Sample.max_amount`, gas TON and TOF.
+- Fixed: setting a reaction's reference sample compared materials by id, so every unsaved material
+  counted as the reference.
+- `Reaction.scale_factor` and `Reaction.scaled_copy()`; research plan body editing
+  (`add_sample`, `add_reaction`, `set_richtext`, `remove_entry`, `move_entry`, table row and
+  column removal); wellplate `Well` objects, `readout_titles`, `well()` and `move_well()` (a swap);
+  `chemotion_api.variations` (design, analysis and series tables of reaction variations), which
+  raises `UnsupportedVariationsFormat` on the uuid variations format of newer ELN branches.
+
+### MCP server (M4): analyses, files, reports and lab data
+
+- Tools `get_analyses`, `create_analysis`, `update_analysis`, `delete_analysis`, `attach_files`,
+  `record_files`, `get_spectrum`, `get_safety_data`, `save_safety_sheet`, `preview_import`,
+  `create_report`, `list_reports`, `check_entries`, `summarize_work`.
+- `AbstractElement.delete_dataset()`, `Analyses.spectrum_info()` (what the ELN stores about a
+  spectrum, without ChemSpectra processing).
+- `chemotion_api.imports.preview_sample_file()`: a local parse of an SDF, MOL, CSV or XLSX sample
+  file with the ELN importer's row rules; writes nothing.
+- `Instance.check_entries()` and `Instance.summarize_work()` (`chemotion_api.notebook`);
+  `ElementSet.load_elements(filter_created_at=)`.
+
+### MCP server (M5): LabIMotion and account
+
+- Tools `list_element_klasses`, `get_account`, `update_account_settings`, `edit_affiliations`,
+  `edit_group`, `list_notifications`, `update_notifications`, `list_text_templates`,
+  `edit_text_template`.
+- `User.add_affiliation()`, `update_affiliation()`, `delete_affiliation()`.
+- `Instance.notifications()`, `notification_channels()`, `acknowledge_notifications()`,
+  `set_channel_subscription()`. ELN 4.0.2 answers `GET /messages/channels_user` with an error;
+  the client then lists the channels without the subscription state (`subscribed: None`).
+- Fixed: `Group.users` and `Group.admins` were dropped when a group was loaded.
+
+### MCP server (M6): operation discovery
+
+- Tools `find_operation` (ranks the catalog's tools for a plain-language description and returns
+  their names, effect classes and input schemas), `run_read_operation` and `run_write_operation`
+  (return the same snippet as the named tool, byte for byte; a read runner refuses write tools and
+  the write runner refuses read tools).
+- `chemotion_api mcp --extended` also offers the tools marked `extended` (none yet; M8 adds them).
+
+### MCP server (M7): coverage verification and local release
+
+- Offline checks: the tool listing equals `docs/mcp/min_tools.json` (71 names); every minimum tool
+  has a live test; every `calls` entry resolves to a real class method or data function; every
+  tool's snippet (rendered from a minimal valid argument set) parses, reads only `instance`,
+  assigns `result` and its `instance.<method>(...)` calls fit the client's signatures.
+- Stdio tests of the server: discovery lists exactly the active tools, a schema error comes back
+  as an error reply, replies are one text block; `--extended` lists the same set while no tool is
+  extended.
+- README: supported versions, `pip install 'chemotion-api[mcp]'`, the build command, client
+  configuration and how to run a returned snippet with an authenticated `instance`.
+
+### MCP server (M8): extended coverage
+
+- 29 extended tools, offered only by `chemotion_api mcp --extended` and listed in
+  `docs/mcp/extended_tools.json`:
+  - administration (M8.1): `admin_users`, `admin_user_access`, `admin_groups`, `admin_devices`,
+    `admin_system`, `admin_support_links`, `admin_ontologies`, `edit_predefined_text_templates`;
+  - optional services (M8.2): `scifinder_search`, `predict_reaction`, `simulate_nmr`,
+    `compute_tasks`, `sample_tasks`, `list_instruments`, `spectra_process`;
+  - records, history and exchange (M8.3): `create_samples`, `create_reaction`,
+    `edit_reaction_materials`, `list_solvents`, `locate_record`, `record_history`,
+    `delete_records`, `delete_collection`, `import_samples`, `export_records`,
+    `transfer_collection_zip`, `get_structure_image`, `download_file`, `share_collection`.
+- Tools that write local files refuse an existing file; `overwrite` needs `confirm`.
+
+## 403.0.1-rc.1 — `chemotion/main` rebuilt on the 401.1.2 line
+
+`chemotion/main`, the line for unreleased ELN `main`, now carries everything on `main` up to
+401.1.2: the milestones M0–M7 as ported and fixed there, the robustness work, the refusal of
+changes the ELN would drop, Triethylamine and the one-reaction-per-sample guard. Where the two
+lines had built the same feature differently, `main`'s API is kept.
+
+### Removed: `chemotion/main` API that `main` built differently
+
+Scripts written against earlier `chemotion/main` builds have to move to `main`'s API:
+
+- **Collections:** `RootCollection.export_collections()` and `import_collections()`,
+  `Collection.export()`, `chemotion_api.collection.export_collections()`. Use
+  `Collection.export_zip()` and `Instance.import_zip()`.
+- **Screens:** `add_wellplate()`, `remove_wellplate()`, `add_research_plan()`,
+  `remove_research_plan()`, `new_research_plan()`. Edit `screen.wellplate_ids` and
+  `screen.research_plan_ids`, then save the screen.
+- **User labels:** `AbstractCollection.update_user_labels()`, `User.save_user_label()`.
+- **SBMM samples:** the module `chemotion_api.elements.sbmm` (`SbmmSample`, `SbmmUpdateNotAllowed`,
+  `load_macromolecule`, `search_macromolecules`, `macromolecule_attributes`, `request_change`),
+  `Instance.get_macromolecule()`, `Instance.search_macromolecules()`. Use
+  `chemotion_api.elements.sbmm_sample`.
+- **Cell lines:** `CellLine.split()`, `copy()`, `attachments`, `material_id`, `clean_data()`;
+  `chemotion_api.elements.cell_line.load_material()` and `material_names()`;
+  `Instance.cell_line_materials()`.
+- **Chemicals:** `AbstractElement.chemical`, `save_chemical()`, `attach_safety_sheet()`,
+  `save_vendor_safety_sheet()`; `chemotion_api.chemicals.Chemical`, `load_chemical()`,
+  `save_chemical()`. Safety sheets go through `attach_safety_sheet()` and
+  `save_vendor_safety_sheet()` in `chemotion_api.chemicals`; `Chemical` is in
+  `chemotion_api.elements.sample`.
+- **Devices:** `Admin.add_device()`, `AdminMenu.create_device()` and `greate_device()`,
+  `DeviceManager.create_new_device()` and `get_jwt_for_device()`, `Device.get_jwt()`. Use
+  `Admin.create_device()`.
+- **Device descriptions:** `ancestor_ids`, `download_analyses()`, `Instance.device_ontologies()`,
+  `chemotion_api.elements.device_description.ontologies()`.
+
+### Fixed (also missing on `main`)
+
+- **Research plans:** every error path of the research-plan calls (drawing upload, metadata,
+  table schemas) raised `NameError`, because `request_error` was not imported.
+- **Unsaved collections:** `metadata()`, `save_metadata()`, `take_ownership()`, `gate_token()`,
+  `register_gate()` and the transmit calls sent requests to `/collections/None/…`. They now raise
+  `ValueError` first, as the split calls do.
+- **Reports:** `create_report(wait=True)` could return an archive that was listed but not yet
+  downloadable.
+- **Compute tasks:** `submit_compute_task()` could return an earlier task of the sample instead of
+  the new one.
+
+### Test stack
+
+- **p2d stays on this line:** `just stack-p2d-build`, `just stack-p2d`, `just stack-p2d-down`,
+  `tests/test_config/p2d.sh` and `eln-ref.env`. `main` tests against tagged releases only.
+
 ## 401.1.2 — tested against ELN 4.0.2; Triethylamine; a sample is in a reaction only once
 
 Tested against `complat/chemotion:eln-4.0.2` (digest-pinned; `/about` reports `v4.0.2`): the

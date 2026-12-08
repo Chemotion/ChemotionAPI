@@ -1,7 +1,7 @@
 """User administration (M7.4), offline: guards and request shapes."""
 import pytest
 
-from chemotion_api.user import Admin, Group
+from chemotion_api.user import Admin, Group, Person
 
 
 class _Res:
@@ -78,3 +78,53 @@ def test_group_actions():
     assert session.calls[1][2] == {'action': 'RootDel', 'rootType': 'Group', 'id': 4, 'destroy_obj': True}
     with pytest.raises(ValueError, match='last admin'):
         adm.set_group_admin(group, 7, admin=False)
+
+
+class _HtmlRes(_Res):
+    def json(self):
+        raise ValueError('not JSON')
+
+
+_PERSON = dict(first_name='Temp', last_name='User', name_abbreviation='TU', password='x' * 8, email='t@u.example')
+
+
+def test_create_person_reads_the_full_account():
+    session = _Session(_Res(201, None), _Res(200, {'users': [{'id': 9, 'initials': 'TU'}, {'id': 8, 'initials': 'TX'}]}),
+                       _Res(200, {'id': 9, 'first_name': 'Temp', 'last_name': 'User', 'email': 't@u.example',
+                                  'type': 'Person'}))
+    person = _admin(session).create_person(**_PERSON)
+    assert (person.id, person.email) == (9, 't@u.example')
+    assert session.calls[2][1] == '/api/v1/admin/users/9'
+
+
+def test_create_person_errors():
+    """An HTML error page once raised a JSONDecodeError, a 401 a ConnectionError."""
+    with pytest.raises(ConnectionError, match='502'):
+        _admin(_Session(_HtmlRes(502))).create_person(**_PERSON)
+    with pytest.raises(ConnectionError, match='taken'):
+        _admin(_Session(_Res(201, {'error': 'Name abbreviation taken'}))).create_person(**_PERSON)
+    with pytest.raises(PermissionError):
+        _admin(_Session(_Res(401, {'error': 'no'}))).create_person(**_PERSON)
+
+
+def test_fetch_users_reads_the_admin_route():
+    session = _Session(_Res(200, {'users': [{'id': 1, 'type': 'Admin'}, {'id': 2, 'type': 'Person'},
+                                            {'id': 3, 'type': 'Device'}, {'id': 4, 'type': 'Group'}]}))
+    admin = _admin(session)
+    everyone = admin.fetchUsers()
+    assert session.calls[0][1] == '/api/v1/admin/users'
+    assert [len(x) for x in (everyone, admin.admins, admin.users, admin.devices, admin.groups)] == [4, 1, 1, 1, 1]
+
+
+def test_populate_keeps_the_split_name_whatever_the_key_order():
+    """``name`` ("first last") once overwrote ``first_name`` when it came after it."""
+    for data in ({'first_name': 'Temp', 'last_name': 'User', 'name': 'Temp User'},
+                 {'name': 'Temp User', 'first_name': 'Temp', 'last_name': 'User'}):
+        person = Person(None).populate(dict(data, type='Person'))
+        assert (person.first_name, person.name) == ('Temp', 'Temp User')
+    group = Group(None).populate({'name': 'Lab', 'type': 'Group'})
+    assert group.first_name == 'Lab'
+    group = Group(None).populate({'first_name': None, 'name': 'Lab', 'type': 'Group'})
+    assert group.first_name == 'Lab'
+    person = Person(None).populate({'first_name': 'Temp', 'email': '', 'type': 'Person'})
+    assert person.email == ''

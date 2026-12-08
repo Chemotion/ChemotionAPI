@@ -1165,11 +1165,12 @@ class AbstractCollection:
         if not elements or any(getattr(e, 'element_type', None) != kind for e in elements):
             raise ValueError(f'Give the {kind.replace("_", " ")}s to split.')
         selection = ui_state_selection(elements, 'split')[kind]['checkedIds']
+        collection_id = self._own_id(list_key.replace('_', ' '))
         session = self.get_root()._session
         before = self._newest_id(session, list_key)
         res = session.post(url, data={'ui_state': {
             kind: {'all': False, 'included_ids': selection, 'excluded_ids': []},
-            'currentCollectionId': self._own_id(list_key.replace('_', ' '))}})
+            'currentCollectionId': collection_id}})
         if res.status_code == 401:
             raise PermissionError(f'You may not add elements to collection "{self.label}".')
         if res.status_code not in (200, 201):
@@ -1178,6 +1179,94 @@ class AbstractCollection:
         found = self._find_new_rows(session, list_key, before, 'split', [
             (_child_of(labels[element_id]), f'split of {labels[element_id]}') for element_id in selection])
         return self._load_found(kind, found)
+
+    def graph(self) -> dict[str, list[dict]]:
+        """The collection as the UI's *sample explorer* shows it: its samples, reactions and molecules.
+
+        ``GET /api/v1/explorer?collection_id=<id>``. One request, no element is loaded:
+
+        * ``samples``: ``id``, ``ancestry``, ``molecule_id``, ``name``, ``short_label``, ``sample_svg_file``
+        * ``reactions``: ``id``, ``name``, ``short_label``, ``starting_material_ids``, ``reactant_ids``,
+          ``product_ids`` (sample ids), ``created_at``, ``updated_at``, ``reaction_svg_file``
+        * ``molecules``: ``id``, ``cano_smiles``, ``inchikey``, ``iupac_name``
+
+        :raises ConnectionError: if the server has the sample explorer switched off (it answers 404, as for
+            a route that does not exist), the collection is not readable, or the request fails.
+        """
+        collection_id = self._own_id('a graph')
+        res = self.get_root()._session.get('/api/v1/explorer', params={'collection_id': collection_id})
+        if res.status_code == 404:
+            raise ConnectionError(
+                f'The sample explorer is not available for collection {collection_id}: the server answers 404. '
+                f'Either the collection is not readable for you or the server has the "sample_explorer" '
+                f'UI component switched off.')
+        if res.status_code != 200:
+            raise request_error(res, f'loading the graph of collection {collection_id}')
+        data = res.json() or {}
+        return {key: list(data.get(key) or []) for key in ('samples', 'reactions', 'molecules')}
+
+    def check_selection_rights(self, *elements: AbstractElement) -> dict[str, bool]:
+        """What you may do with a selection of saved elements of this collection, as the UI asks before it
+        enables *Delete*, *Share*, *Remove* and *Split*.
+
+        ``POST /api/v1/permissions/status``. Only the given ids are checked (never "all of a kind").
+        In your own collections everything is allowed; the answer matters in collections shared with you.
+
+        :param elements: saved elements of the built-in types (not generic elements or vessels).
+        :return: ``{'deletion_allowed', 'sharing_allowed', 'remove_allowed', 'update_allowed',
+            'is_top_secret'}``; ``is_top_secret`` is true when the selection holds a top-secret sample
+            (also through its reaction, wellplate or screen).
+        :raises ValueError: for an unsaved element, an unsupported type or no elements.
+        :raises PermissionError: if the collection is not accessible for you.
+        """
+        collection_id = self._own_id('a selection')
+        selection = ui_state_selection(elements, 'check its rights')
+        unsupported = sorted(set(selection) - set(self._COLLECTION_ELEMENT_KINDS))
+        if unsupported:
+            raise ValueError(f'The ELN checks the rights only of {", ".join(self._COLLECTION_ELEMENT_KINDS)}, '
+                             f'not of {", ".join(unsupported)}.')
+        res = self.get_root()._session.post('/api/v1/permissions/status',
+                                            data={'currentCollection': {'id': collection_id}} | selection)
+        if res.status_code in (401, 403, 404):
+            raise PermissionError(f'Collection {collection_id} is not accessible for you ({res.status_code}).')
+        if res.status_code not in (200, 201):
+            raise request_error(res, f'checking the rights on collection {collection_id}')
+        data = res.json() or {}
+        return {key: bool(data.get(key)) for key in (
+            'deletion_allowed', 'sharing_allowed', 'remove_allowed', 'update_allowed', 'is_top_secret')}
+
+    def split_cell_lines(self, *cell_lines: CellLine) -> list[CellLine]:
+        """Split cell line samples, as the UI's *Split* does: each gets a new cell line sample of the same
+        material in this collection (``POST /api/v1/cell_lines/split``, one request each).
+
+        :param cell_lines: saved cell line samples you own.
+        :return: the new cell line samples, loaded, in the order of ``cell_lines``.
+        :raises ValueError: if one is unsaved or not a cell line sample.
+        :raises PermissionError: if you may not add elements to this collection.
+        :raises ConnectionError: if the request fails.
+
+        A failure part-way leaves the earlier splits made; the error names their new ids, so a retry
+        can leave those cell lines out.
+        """
+        collection_id = self._own_id('cell lines')
+        if not cell_lines or any(getattr(c, 'element_type', None) != 'cell_line' or c.id is None
+                                 or getattr(c, 'is_new', False) for c in cell_lines):
+            raise ValueError('Give the saved cell line samples to split.')
+        session = self.get_root()._session
+        created: list[int] = []
+        for cell_line in cell_lines:
+            done = (f' (already split: {", ".join(f"{old.id} -> {new}" for old, new in zip(cell_lines, created))})'
+                    if created else '')
+            res = session.post('/api/v1/cell_lines/split', data={'id': cell_line.id, 'collection_id': collection_id})
+            if res.status_code == 403:
+                raise PermissionError(f'You may not add cell lines to collection "{self.label}".{done}')
+            if res.status_code not in (200, 201):
+                raise request_error(res, f'splitting cell line {cell_line.id}{done}')
+            new_id = (res.json() or {}).get('id')
+            if new_id is None:
+                raise ConnectionError(f'Splitting cell line {cell_line.id} gave no new record{done}: {res.text}')
+            created.append(new_id)
+        return typing.cast(list[CellLine], self._load_found('cell_line', created))
 
     def inventory_label(self):
         """This collection's inventory label (prefix, name, counter), or ``None``."""
@@ -1205,7 +1294,8 @@ class AbstractCollection:
 
     def _own_id(self, what: str) -> int:
         if self.id is None:
-            raise ValueError(f'Collection "{self.label}" cannot hold {what}')
+            raise ValueError(f'Collection "{self.label}" cannot hold {what}: it has no id. '
+                             f'Save a new collection first.')
         return self.id
 
     def get_generics_by_name(self, name: str, per_page: int | None = 10, updated_to_date: datetime | None = None,
@@ -1661,7 +1751,7 @@ class Collection(AbstractEditableCollection):
 
         Only your own collections have metadata you can read.
         """
-        res = self._root_session().get(f'/api/v1/collections/{self.id}/metadata')
+        res = self._root_session().get(f'/api/v1/collections/{self._own_id("metadata")}/metadata')
         if res.status_code == 404:
             return None
         if res.status_code != 200:
@@ -1681,7 +1771,7 @@ class Collection(AbstractEditableCollection):
         if not isinstance(metadata, dict):
             raise ValueError('metadata is a dict of DataCite fields.')
         res = self._root_session().post('/api/v1/collections/metadata',
-                                        data={'collection_id': self.id, 'metadata': metadata})
+                                        data={'collection_id': self._own_id('metadata'), 'metadata': metadata})
         if res.status_code == 404:
             raise ValueError(f'Only your own collections have metadata; "{self.label}" is not one of them.')
         if res.status_code not in (200, 201):
@@ -1700,7 +1790,7 @@ class Collection(AbstractEditableCollection):
         :return: the collection, as the server now lists it among yours.
         :raises PermissionError: if you hold no ownership offer for this collection, or it is locked.
         """
-        res = self._root_session().post(f'/api/v1/collection_shares/take_ownership/{self.id}')
+        res = self._root_session().post(f'/api/v1/collection_shares/take_ownership/{self._own_id("an ownership offer")}')
         if res.status_code in (401, 403, 422):
             raise PermissionError(f'Cannot take ownership of "{self.label}": {res.text}')
         if res.status_code not in (200, 201):
@@ -1716,7 +1806,7 @@ class Collection(AbstractEditableCollection):
         :param origin: the sending ELN's address (``https://eln.example.org``); requests from
             elsewhere are refused.
         """
-        res = self._root_session().get('/api/v1/gate/jwt/new', params={'collection_id': self.id, 'origin': origin})
+        res = self._root_session().get('/api/v1/gate/jwt/new', params={'collection_id': self._own_id('transfers'), 'origin': origin})
         if res.status_code == 401:
             raise PermissionError(f'Only your own collections can receive transfers, not "{self.label}".')
         if res.status_code != 200:
@@ -1727,7 +1817,7 @@ class Collection(AbstractEditableCollection):
         """Sending side: store the token another ELN issued (:meth:`gate_token` there) for sending
         this collection to it (``POST /api/v1/gate/register_gate``)."""
         res = self._root_session().post('/api/v1/gate/register_gate',
-                                        data={'collection_id': self.id, 'destination': destination, 'token': token})
+                                        data={'collection_id': self._own_id('transfers'), 'destination': destination, 'token': token})
         if res.status_code == 401:
             raise PermissionError(f'Only your own collections can be transferred, not "{self.label}".')
         if res.status_code not in (200, 201, 204):
@@ -1776,7 +1866,7 @@ class Collection(AbstractEditableCollection):
         session = self._root_session()
         # The server forwards this Referer to the target as Origin, where it must match the token.
         headers = {**session.get_json_session_header(), 'Referer': f'{session.host_url}/'}
-        res = getattr(session, method)(f'/api/v1/gate/transmitting/{self.id}', params={'target': target},
+        res = getattr(session, method)(f'/api/v1/gate/transmitting/{self._own_id("transfers")}', params={'target': target},
                                        headers=headers)
         if res.status_code in (200, 201, 202):
             return res

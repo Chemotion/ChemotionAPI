@@ -60,3 +60,28 @@ def test_group_membership_and_deletion(admin, person):
         adm.delete_group(group, confirm='nope')
     adm.delete_group(group, confirm=group.name_abbreviation)
     assert f'G{abbr}' not in {g.name_abbreviation for g in adm.fetchGroups()}
+
+
+def test_create_person_returns_the_full_account(admin, person):
+    """create_person once returned the name-search record: no email, the full name as first name."""
+    _, adm = admin
+    user, abbr = person
+    assert (user.first_name, user.last_name, user.email) == ('Temp', f'User{abbr}', f'{abbr.lower()}@temp.example')
+    assert user.initials == abbr and isinstance(user.id, int)
+
+
+def test_create_person_refuses_a_duplicate_abbreviation(admin, person):
+    _, adm = admin
+    _, abbr = person
+    with pytest.raises(ConnectionError):
+        adm.create_person(first_name='Temp', last_name=f'Again{abbr}', name_abbreviation=abbr,
+                          password='QWEasd123!"§', email=f'{abbr.lower()}2@temp.example')
+
+
+def test_fetch_users_lists_accounts_by_type(admin, person):
+    """fetchUsers once called a route ELN 4.0.x answers with 404."""
+    _, adm = admin
+    user, _ = person
+    everyone = adm.fetchUsers()
+    assert user.id in {u.id for u in adm.users} and user.id in {u.id for u in everyone}
+    assert adm.admins and all(a.is_admin() for a in adm.admins)
