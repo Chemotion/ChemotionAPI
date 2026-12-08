@@ -32,11 +32,13 @@ def test_substructure_finds_samples_and_their_reaction(library):
     assert [r.id for r in result.reactions] == [reaction.id]
 
 
-def test_substructure_matches_every_alcohol(library):
+def test_substructure_matches_aliphatic_alcohols(library):
+    """`CO` finds the aliphatic alcohols and not butane. Phenol depends on the server: ELN 4.0.2
+    matches its aromatic C-O too, ELN main (from d250228, Rails 7.2) keeps `C` aliphatic and does not."""
     instance, col, samples, _, _ = library
     found = {s.id for s in instance.search_structure().substructure('CO').in_collection(col.id).find_max(50)
              .request().samples}
-    assert {samples[s].id for s in ('CCO', 'CCCO', 'c1ccccc1O')} <= found
+    assert {samples[s].id for s in ('CCO', 'CCCO')} <= found
     assert samples['CCCC'].id not in found
 
 
