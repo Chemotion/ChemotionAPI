@@ -164,6 +164,17 @@ Scripts written against earlier `chemotion/main` builds have to move to `main`'s
 - **Compute tasks:** `submit_compute_task()` could return an earlier task of the sample instead of
   the new one.
 
+### Fixed: reaction start and stop times are day first (#72)
+
+- A reaction's start and stop times are read and written day first, as the ELN stores them
+  (`DD/MM/YYYY hh:mm:ss`): `17/11/2026 18:45:00` is 17 November. They were read month first, so
+  a day above 12 did not parse and every save of the reaction deleted both times, and a day of
+  12 or below had day and month swapped. A time left unchanged is saved back as exactly the text
+  loaded; a stored text in another format stays a `str` in `properties` and is saved back
+  unchanged instead of being deleted. A `date` is written as its midnight, and a text set in the
+  ELN's format counts for the duration. Times saved by an earlier version of this client were
+  written month first and now read (as in the ELN) with day and month swapped: check them.
+
 ### Test stack
 
 - **p2d stays on this line:** `just stack-p2d-build`, `just stack-p2d`, `just stack-p2d-down`,

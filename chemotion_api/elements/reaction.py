@@ -46,7 +46,7 @@ from requests import Response
 from chemotion_api.elements.abstract_element import AbstractElement, Analyses, AnalysesList, proposed_field, value_at
 from chemotion_api.elements.registry import register_element_type
 from chemotion_api.connection import request_error
-from datetime import datetime
+from datetime import date, datetime, time
 
 from chemotion_api.elements.sample import Sample, SampleVariationType, GasPhaseObj
 from chemotion_api.elements.utils.converter import convert_value, TIME_UNITS, TEMPERATURE_UNITS, TON_UNITS
@@ -1805,13 +1805,16 @@ class Reaction(AbstractElement):
         """The text to send for ``timestamp_start`` or ``timestamp_stop``.
 
         An unchanged value goes back exactly as the ELN sent it; a changed :class:`datetime` is
-        written day first (:attr:`datetime_format`); a text is sent as it is. Anything else
-        (``None``, a withheld value) is sent as ``''``, as before.
+        written day first (:attr:`datetime_format`), a :class:`date` as its midnight; a text is
+        sent as it is. Anything else (``None``, a withheld value) is sent as ``''``, as before.
         """
         value = self.properties.get(key)
         loaded, raw = getattr(self, '_loaded_timestamps', {}).get(key, (None, None))
         if value is WITHHELD:
             return ''
+        if isinstance(value, date) and not isinstance(value, datetime):
+            # strftime on any value used to accept a date (as midnight); keep it from clearing the time
+            value = datetime.combine(value, time())
         if isinstance(value, datetime):
             if isinstance(raw, str) and isinstance(loaded, datetime) and value == loaded:
                 return raw
@@ -1820,9 +1823,26 @@ class Reaction(AbstractElement):
             return value
         return ''
 
+    def _timestamp_as_datetime(self, key: str) -> datetime | None:
+        """``timestamp_start`` or ``timestamp_stop`` as a :class:`datetime`: a :class:`date` is its
+        midnight, a text in :attr:`datetime_format` is parsed; anything else is ``None``."""
+        value = self.properties.get(key)
+        if value is WITHHELD:
+            return None
+        if isinstance(value, datetime):
+            return value
+        if isinstance(value, date):
+            return datetime.combine(value, time())
+        if isinstance(value, str):
+            try:
+                return datetime.strptime(value, self.datetime_format)
+            except ValueError:
+                return None
+        return None
+
     def _calc_duration(self):
-        a, b = self.properties.get('timestamp_stop'), self.properties.get('timestamp_start')
-        if not isinstance(a, datetime) or not isinstance(b, datetime):
+        a, b = self._timestamp_as_datetime('timestamp_stop'), self._timestamp_as_datetime('timestamp_start')
+        if a is None or b is None:
             return {
                 'durationDisplay': self.json_data.get('durationDisplay'),
                 'durationCalc': self.json_data.get('durationCalc')
@@ -1836,14 +1856,14 @@ class Reaction(AbstractElement):
         total_unit = None
         total_time = 0
         total_factor = 0
-        for (time, unit, factor) in ((c.days, 'day', 1), (h, 'hour', 24), (m, 'minute', 60), (s, 'second', 60)):
+        for (count, unit, factor) in ((c.days, 'day', 1), (h, 'hour', 24), (m, 'minute', 60), (s, 'second', 60)):
             total_factor *= factor
-            if time > 0:
+            if count > 0:
                 if total_unit is None:
                     total_unit = unit + "(s)"
                     total_factor = 1
-                total_time += time / total_factor
-                text.append(f"{time} {unit}{'s' if time > 1 else ''}")
+                total_time += count / total_factor
+                text.append(f"{count} {unit}{'s' if count > 1 else ''}")
         return {'durationCalc': ' '.join(text),
                 'durationDisplay': {
                     "dispUnit": total_unit,
