@@ -749,14 +749,22 @@ def guess_mime_type(file_path: str) -> str:
     python-magic (the file's content) is used only when the environment variable
     ``CHEMOTION_API_LIBMAGIC`` is ``1``. Importing it loads the native libmagic and its database,
     and on Windows that import could hang instead of failing, so no fallback could catch it
-    (issue #99; issue #24 was the import failing).
+    (issue #99; issue #24 was the import failing). python-magic is an optional extra:
+    ``pip install 'chemotion-api[magic]'``.
+
+    :raises ImportError: if ``CHEMOTION_API_LIBMAGIC`` is ``1`` and python-magic is not installed.
     """
     if os.environ.get(LIBMAGIC_ENV) == '1':
         try:
             import magic
             file_magic = magic.Magic(mime=True)
-        except (ImportError, OSError):
-            pass
+        except (ImportError, OSError) as e:
+            if isinstance(e, ModuleNotFoundError) and e.name == 'magic':
+                raise ImportError(
+                    f"{LIBMAGIC_ENV}=1 asks for python-magic, which is not installed. Install it "
+                    f"with pip install 'chemotion-api[magic]', or unset {LIBMAGIC_ENV} to guess "
+                    f"the type from the file extension.") from e
+            # python-magic is installed but cannot load the native libmagic: use the extension.
         else:
             return file_magic.from_file(file_path)
     import mimetypes
