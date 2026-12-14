@@ -209,7 +209,8 @@ class Analyses(AttrAccessMixin, dict):
         """
         Uploads a datafile and creates a new dataset. The file is uploaded when the element is saved.
         The Chemotion Instance will convert the data file and create a metadata set accordingly.
-        However, this process only works if a Converter profile has been created
+        However, this process only works if a Converter profile has been created.
+        Further files are added with ``dataset.attachments.add_file(path)``.
 
         :param file_path: the path on your local device to the datafile
         :return: A new Dataset object

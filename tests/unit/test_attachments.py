@@ -1,7 +1,7 @@
 """Unit tests for attachment edge cases (offline/pure).
 
-Covers the behavior fix: MutableAttachments.add_file must raise a real
-NotImplementedError (previously `raise NotImplemented` raised TypeError).
+MutableAttachments.add_file used to raise NotImplementedError; since issue #100 it adds a file to the
+dataset (see test_issue_100_dataset_files.py).
 """
 import os
 import tempfile
@@ -13,11 +13,12 @@ import requests
 from chemotion_api.elements.attachments import Attachments, MutableAttachments
 
 
-def test_mutable_attachments_add_file_raises_not_implemented_error():
-    # con is only stored, not used by add_file; a sentinel object is enough.
-    att = MutableAttachments(con=object(), attachment_data=None)
-    with pytest.raises(NotImplementedError):
-        att.add_file("whatever.txt")
+def test_mutable_attachments_add_file_queues_the_file(tmp_path):
+    f = tmp_path / 'whatever.txt'
+    f.write_text('x')
+    att = MutableAttachments(con=MagicMock(host_url='http://localhost'), attachment_data=None)
+    att.add_file(str(f))
+    assert [x['file_path'] for x in att._to_uploads] == [str(f)]
 
 
 @pytest.fixture
