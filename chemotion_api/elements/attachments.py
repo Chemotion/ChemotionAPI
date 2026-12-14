@@ -442,22 +442,22 @@ class Attachments(Sequence):
 class MutableAttachments(Attachments):
     """
     Attachments of an analysis dataset. Same as :class:`chemotion_api.elements.attachments.Attachments`, but
-    files can only be added through :meth:`chemotion_api.elements.abstract_element.Analyses.add_dataset`.
+    the files are uploaded in chunks when the element or its analyses are saved. A dataset holds any number of
+    files, as in the web interface: :meth:`chemotion_api.elements.abstract_element.Analyses.add_dataset` creates
+    one with its first file, and :meth:`add_file` adds more, to a new or a saved dataset.
+
+    Usage::
+
+    >>> ds = analysis.add_dataset('run.cdf')
+    >>> ds.attachments.add_file('run_spectra.cdf')
+    >>> ds.attachments.add_file('method.amx')
+    >>> element.save_analyses()
     """
 
     def __init__(self, con: Connection, attachment_data: list[dict] | None = None, *file_paths: str):
         super().__init__(con, attachment_data)
         for fp in file_paths:
-            super().add_file(fp)
-
-    def add_file(self, file_path: str) -> dict:
-        """Adding files this way is not allowed for :class:`MutableAttachments`.
-
-        :param file_path: ignored
-
-        :raises NotImplementedError: always, since add_file is disabled here
-        """
-        raise NotImplementedError("In a MutableAttachments add_file is not allowed")
+            self.add_file(fp)
 
     def save(self, id: int = -1, element_type: str = '') -> requests.Response | None:  # type: ignore[override]
         """

@@ -13,8 +13,12 @@ New analyses and datasets are created and uploaded when the element is saved.
     sample = instance.get_sample(1)
     analysis = sample.analyses.add_analyses('NMR')
     analysis['description'] = '1H NMR in CDCl3'
-    analysis.add_dataset('./nmr_data.zip')
+    dataset = analysis.add_dataset('./nmr_data.zip')
+    dataset.attachments.add_file('./nmr_method.par')   # a dataset holds any number of files
     sample.save()
+
+Files are added to a saved dataset the same way (``dataset.attachments.add_file(path)``) and uploaded with the
+next ``element.save()`` or ``element.save_analyses()``.
 
 Note that the datasets of an analysis are an attribute (``analysis.datasets``), not a dict key, and that a
 dataset's dict holds only its metadata set; its name is ``dataset.name``.
