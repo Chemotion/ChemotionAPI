@@ -589,6 +589,11 @@ _REACTION_LINK_FIELDS = ('reference', 'equivalent', 'coefficient', 'position', '
                          'gas_type', 'gas_phase_data', 'conversion_rate',
                          'weight_percentage_reference', 'weight_percentage')
 
+#: The link fields only a reaction's payload carries (ELN v4.0.2 ``ReactionMaterialEntity``); the
+#: sample routes (``SampleEntity``) send the others, from the sample's own reaction link.
+_MATERIAL_ONLY_FIELDS = ('reference', 'equivalent', 'coefficient', 'position', 'show_label', 'waste',
+                         'conversion_rate', 'weight_percentage_reference')
+
 
 def _comparable(value):
     """A link field's value in a form that compares by content (enums by value, objects as dicts)."""
@@ -1178,7 +1183,10 @@ class Sample(AbstractElement):
     def split(self):
         """
         Splits the sample locally: returns an unsaved subsample (``parent_id`` set, label
-        ``<label>-NaN`` until the server assigns one). The sample is saved first.
+        ``<label>-NaN`` until the server assigns one). The sample is saved first if it is new or
+        has unsaved changes; a saved, unchanged sample is not written (see
+        :meth:`has_unsaved_changes`), as the web interface does not write a sample dropped into a
+        reaction.
 
         This is what reactions and wellplates do with a sample put into them: the server creates
         the real, linked subsample when the *reaction or wellplate* is saved. Saved on its own, the
@@ -1193,8 +1201,9 @@ class Sample(AbstractElement):
         """
         # The sample's own fields only: link fields still pending belong to its current reaction,
         # which saves them; the subsample gets its own place in the reaction it joins.
-        self._save_own_fields(True)
-        split_sample = copy.deepcopy(self.json_data)
+        if self.has_unsaved_changes():
+            self._save_own_fields(True)
+        split_sample = self._record_for_copy()
         split_sample['parent_id'] = self.id
         split_sample['id'] = None
 
@@ -1213,14 +1222,15 @@ class Sample(AbstractElement):
 
     def copy(self):
         """
-        Copies the sample. The sample is saved first. The copy gets the next short label of the user
-        and is not saved.
+        Copies the sample. The sample is saved first if it is new or has unsaved changes (see
+        :meth:`has_unsaved_changes`). The copy gets the next short label of the user and is not saved.
 
         :return: A new sample object
         :rtype: :class:`chemotion_api.elements.sample.Sample`
         """
-        self._save_own_fields()
-        split_sample = copy.deepcopy(self.json_data)
+        if self.has_unsaved_changes():
+            self._save_own_fields()
+        split_sample = self._record_for_copy()
         split_sample['id'] = None
 
         if 'tag' in split_sample:
@@ -1233,6 +1243,53 @@ class Sample(AbstractElement):
 
         split_sample['container'] = init_container()
         return Sample(generic_segments=self._generic_segments, session=self._session, json_data=split_sample)
+
+    def has_unsaved_changes(self) -> bool:
+        """Whether saving the sample would change it on the server: it is new, a field or segment
+        the sample routes store differs from the record as loaded, or an analysis, dataset or file
+        is waiting to be saved. Its place in a reaction (reference, coefficient, …) is the
+        reaction's to save and does not count. Makes no request for a loaded sample.
+
+        :return: ``True`` if :meth:`save` has something to store
+        """
+        if self.is_new:
+            return True
+        self._load_if_partial()
+        self._ensure_loaded()
+        if self._attachment_container()._to_uploads:
+            return True
+        for analysis in self.analyses:
+            if analysis.is_new:
+                return True
+            for dataset in analysis.datasets:
+                if dataset.json_data.get('is_new') or (dataset._attachments is not None
+                                                       and dataset._attachments._to_uploads):
+                    return True
+        # The record as loaded, copied before serialising: serialising writes analysis edits
+        # into `json_data`.
+        stored_record = copy.deepcopy(self.json_data)
+        try:
+            current = self.clean_data()
+            stored = Sample(generic_segments=self._generic_segments, session=self._session,
+                            json_data=stored_record, is_solvent=self._is_solvent)
+            stored._data_loaded = True
+            stored_data = stored.clean_data()
+        except Exception:                   # cannot tell: save, as before
+            logger.debug('Could not compare sample %s with its stored record', self.id, exc_info=True)
+            return True
+        for data in (current, stored_data):
+            for field in _REACTION_LINK_FIELDS:
+                data.pop(field, None)
+        return current != stored_data
+
+    def _record_for_copy(self) -> dict:
+        """The sample's record as the sample routes return it, for a split or copy. A material's
+        record (from its reaction) also holds its place in that reaction, which a new sample does
+        not take over; the record from ``GET /samples/:id`` has none of it."""
+        record = copy.deepcopy(self.json_data)
+        for field in _MATERIAL_ONLY_FIELDS:
+            record.pop(field, None)
+        return record
 
     def toggle_decoupled(self):
         """Toggles whether the sample is decoupled from its molecule"""

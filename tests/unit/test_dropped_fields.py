@@ -78,15 +78,19 @@ def test_a_reaction_save_clears_the_pending_fields_and_their_old_values(monkeypa
 
 
 def test_a_material_with_a_pending_link_field_can_join_another_reaction(monkeypatch):
-    """Code review of PR #18: append() splits the sample, and the split's save refused it."""
+    """Code review of PR #18: append() splits the sample, and the split's save refused it.
+    A pending link field is the old reaction's to save, so the sample itself is not saved (#97)."""
     from chemotion_api.elements.abstract_element import AbstractElement
     _, material = _material()
     material.properties['coefficient'] = 3
     saves = []
     monkeypatch.setattr(AbstractElement, 'save', lambda self, load_after_save=False: saves.append(self.id))
     subsample = material.split()
-    assert saves == [2]
+    assert saves == []
     assert subsample.is_new and subsample.json_data['parent_id'] == 2
+    material.properties['external_label'] = 'X-1'           # a change the sample routes store
+    material.split()
+    assert saves == [2]
     assert material._pending_link_fields == {'coefficient'}      # still the old reaction's to save
     assert material.properties['coefficient'] == 3
 
@@ -95,6 +99,7 @@ def test_a_pending_link_value_survives_the_split_reload(monkeypatch):
     from chemotion_api.elements.abstract_element import AbstractElement
     _, material = _material()
     material.properties['coefficient'] = 3
+    material.properties['external_label'] = 'X-1'           # so that split() saves and reloads
 
     def save_and_reload(self, load_after_save=False):
         if load_after_save:                     # what the reload reads: the stored link value
