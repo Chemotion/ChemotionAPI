@@ -155,7 +155,7 @@ class Connection(requests.Session):
 
     def __init__(self, host_url: str, verify_ssl: bool = True,
                  timeout: float | tuple[float, float] | None = None,
-                 retries: int | None = None):
+                 retries: int | None = None, upload_chunk_size: int | None = None):
         """
         :param host_url: base URL of the Chemotion instance.
         :param verify_ssl: verify TLS certificates.
@@ -165,6 +165,8 @@ class Connection(requests.Session):
         :param retries: attempts for a **read** before giving up, defaulting to
             :attr:`DEFAULT_RETRIES`. Writes are never retried whatever this is set to. Pass ``1``
             to disable retrying entirely.
+        :param upload_chunk_size: bytes per request when a file is uploaded to an analysis (see
+            :attr:`upload_chunk_size`).
         """
         super().__init__()
         self._host_url = host_url.strip('/')
@@ -176,6 +178,26 @@ class Connection(requests.Session):
         self._schema_manager = None
         self._user_labels: list[dict] | None = None
         self._current_user_id: int | None = None
+        self.upload_chunk_size = upload_chunk_size
+
+    @property
+    def upload_chunk_size(self) -> int | None:
+        """Bytes sent per request when a file is uploaded to an analysis dataset in chunks.
+
+        ``None`` uses :data:`chemotion_api.elements.analyses_manager.MAX_UPLOAD_SIZE`, 100 MiB as in
+        the web interface. Set it lower for a server, or a proxy in front of it, that takes smaller
+        requests only; the client also lowers it itself when the server refuses a chunk as too
+        large (``413``).
+
+        :raises ValueError: when set to a number that is not greater than 0
+        """
+        return self._upload_chunk_size
+
+    @upload_chunk_size.setter
+    def upload_chunk_size(self, size: int | None):
+        if size is not None and (isinstance(size, bool) or not isinstance(size, int) or size <= 0):
+            raise ValueError(f'The upload chunk size must be a whole number of bytes greater than 0, not {size!r}.')
+        self._upload_chunk_size = size
 
     @property
     def schema_manager(self) -> SchemaManager:
