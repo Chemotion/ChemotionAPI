@@ -735,17 +735,29 @@ def safe_join(base, name: str):
     return dest
 
 
-def guess_mime_type(file_path: str) -> str:
-    """The MIME type of the file at ``file_path``, for uploads.
+#: Environment variable that makes :func:`guess_mime_type` read a file's content with python-magic.
+LIBMAGIC_ENV = 'CHEMOTION_API_LIBMAGIC'
 
-    Uses python-magic (the file's content) when it and the native libmagic are available. It is
-    imported here, not at module level, so ``import chemotion_api`` works without libmagic (e.g. on
-    Windows, issue #24); without it the type is guessed from the file extension.
+
+def guess_mime_type(file_path: str) -> str:
+    """The MIME type of the file at ``file_path``, for uploads, guessed from its extension.
+
+    The ELN does not keep the type the client sends: it determines the type of a stored file
+    itself, from the content (Shrine's ``determine_mime_type`` with Marcel), and the web interface
+    sends the browser's extension-based guess. So the extension is enough.
+
+    python-magic (the file's content) is used only when the environment variable
+    ``CHEMOTION_API_LIBMAGIC`` is ``1``. Importing it loads the native libmagic and its database,
+    and on Windows that import could hang instead of failing, so no fallback could catch it
+    (issue #99; issue #24 was the import failing).
     """
-    try:
-        import magic
-        file_magic = magic.Magic(mime=True)
-    except (ImportError, OSError):
-        import mimetypes
-        return mimetypes.guess_type(file_path)[0] or 'application/octet-stream'
-    return file_magic.from_file(file_path)
+    if os.environ.get(LIBMAGIC_ENV) == '1':
+        try:
+            import magic
+            file_magic = magic.Magic(mime=True)
+        except (ImportError, OSError):
+            pass
+        else:
+            return file_magic.from_file(file_path)
+    import mimetypes
+    return mimetypes.guess_type(file_path)[0] or 'application/octet-stream'
