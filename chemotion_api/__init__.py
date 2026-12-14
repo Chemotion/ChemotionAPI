@@ -69,6 +69,9 @@ class Instance:
     :param host_url: URL of the Chemotion server (e.g. ``'http://localhost:3000'``) or an existing
         :class:`chemotion_api.connection.Connection`
     :param verify_ssl: If False, the SSL certificate of the server is not verified
+    :param upload_chunk_size: bytes per request when a file is uploaded to an analysis dataset;
+        ``None`` keeps the connection's setting (100 MiB, as the web interface, for a new one). See
+        :attr:`chemotion_api.connection.Connection.upload_chunk_size`.
 
     Usage::
 
@@ -83,11 +86,13 @@ class Instance:
     """
 
     def __init__(self, host_url: str | Connection, verify_ssl: bool = True, username: str | None = None,
-                 password: str | None = None, token: str | None = None):
+                 password: str | None = None, token: str | None = None, upload_chunk_size: int | None = None):
         if isinstance(host_url, Connection):
             self._con = host_url
         else:
             self._con = Connection(host_url, verify_ssl)
+        if upload_chunk_size is not None:
+            self._con.upload_chunk_size = upload_chunk_size
         self._root_col: RootCollection | None = None
         self._inbox: Inbox | None = None
         self.element_manager = ElementManager(self._con)
