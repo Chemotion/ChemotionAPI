@@ -24,8 +24,10 @@ The package has been published on PyPi, it can be installed using pip.
     cd chemotionapi
     pip install .
 
-The package uses `python-magic <https://pypi.org/project/python-magic/>`__ to detect the type of uploaded files,
-so the ``libmagic`` library must also be installed (see below).
+The type of an uploaded file is guessed from its extension, as the web interface does; the ELN determines the
+type of a stored file itself. To have `python-magic <https://pypi.org/project/python-magic/>`__ read it from the
+file's content instead, set the environment variable ``CHEMOTION_API_LIBMAGIC=1`` and install the ``libmagic``
+library (see below).
 
 ``PostgreSQL`` client tools are required only for the ``chemotion_api`` command line's
 backup/restore subcommands, which operate on a dockerized instance's database.
@@ -34,8 +36,8 @@ The instance CLI (Example 4) additionally needs `Docker <https://docs.docker.com
 and the PostgreSQL client tools (``pg_dump``, ``pg_restore``, ``createdb``, ``dropdb``) for ``backup`` and ``restore``.
 For instructions about how to install ``PostgreSQL`` please refer `here <https://www.postgresql.org/>`__.
 
-Installing libmagic
-_________________________
+Installing libmagic (optional)
+______________________________
 
 **Debian/Ubuntu**
 
