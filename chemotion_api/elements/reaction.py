@@ -1098,6 +1098,25 @@ class Reaction(AbstractElement):
     def _set_json_data(self, json_data: dict):
         super()._set_json_data(json_data)
         self._svg_file = self.json_data.get('reaction_svg_file')
+        self._stoichiometry_baseline = self._stoichiometry_state()
+
+    #: What a material's equivalent is computed from (with its molecular weight and the reaction's gas data).
+    _STOICHIOMETRY_FIELDS = ('target_amount', 'real_amount', 'purity', 'coefficient', 'reference', 'density',
+                             'molarity', 'gas_type', 'gas_phase_data')
+
+    def _stoichiometry_state(self) -> list:
+        """Everything the equivalents are computed from, to tell whether any of it changed since the
+        reaction was loaded or saved. Read from the parsed data, so it makes no request."""
+        props = self._properties_data or {}
+        state: list = [_plain_copy(props.get(key)) for key in ('gaseous', 'gas_schema', 'vessel_size')]
+        for role in ('starting_materials', 'reactants', 'products', 'solvents', 'purification_solvents'):
+            for mat in props.get(role) or []:
+                mat_props = mat._properties_data or {}
+                molecule = mat._molecule or {}
+                state.append((role, mat.id if mat.id is not None else id(mat),
+                              [_plain_copy(mat_props.get(key)) for key in self._STOICHIOMETRY_FIELDS],
+                              molecule.get('molecular_weight')))
+        return state
 
     def render_scheme_svg(self, products_only: bool = False) -> str:
         """
@@ -1648,16 +1667,26 @@ class Reaction(AbstractElement):
         yield_value = self.properties.get('yield_value')
         return yield_value if yield_value is not None else self.properties.get('yield')
 
-    def save(self, load_after_save: bool = False):
-        """Save the reaction, first bringing the equivalents in line with the current amounts.
+    def save(self, load_after_save: bool = False, update_equivalents: bool | None = None):
+        """Save the reaction. If a material was added or removed, or an amount, purity, density,
+        molarity, coefficient, the reference or the gas data changed since the reaction was loaded or
+        last saved, the equivalents and the yield are first brought in line with the amounts.
+        Otherwise they are sent as stored: a reaction set up in the web interface keeps its yield and
+        the equivalents of its solvents when only text, status or labels change, as there.
 
         ``update_equivalent()`` deliberately runs here rather than in
         :meth:`_clean_properties_data`: serialising must stay side-effect free, so that merely
         inspecting or exporting a reaction does not alter the in-memory model.
 
         :param load_after_save: If true, the element is reloaded from the server after saving
+        :param update_equivalents: ``True`` recomputes the equivalents in any case, ``False`` never;
+            ``None`` (the default) recomputes them for a new reaction and after a change as above.
         """
-        self.update_equivalent()
+        if update_equivalents is None:
+            update_equivalents = self.is_new or self._stoichiometry_state() != getattr(
+                self, '_stoichiometry_baseline', None)
+        if update_equivalents:
+            self.update_equivalent()
         # Collected before the save: a create or load_after_save re-parses the reaction and builds
         # new material objects, while the caller holds the old ones.
         materials = [*self.starting_materials, *self.reactants, *self.products, *self.solvents,
@@ -1678,6 +1707,8 @@ class Reaction(AbstractElement):
         # The materials' link fields went out with the reaction.
         for material in materials:
             material._clear_pending_link_fields()
+        # What was sent is stored now: the next save recomputes only after a further change.
+        self._stoichiometry_baseline = self._stoichiometry_state()
         return result
 
     def _clean_properties_data(self, serialize_data: dict | None = None) -> dict:
