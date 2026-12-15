@@ -27,6 +27,33 @@ against 4.0.2), `312.x.y` ↔ ELN 3.1.2, `211.x.y` ↔ ELN 2.1.1.
 - `User.populate()` let the combined `name` overwrite `first_name` when the ELN sent `name` after
   `first_name`. A non-empty `first_name` now wins, whatever the key order.
 - `User.populate()` turned every empty string (e.g. an empty `email`) into `{}`. It now stays `''`.
+- Analysis files are uploaded in chunks of 100 MiB, as the web interface sends them, instead of
+  5,000 bytes (a 16.8 MB file took 3,367 requests). `Instance(..., upload_chunk_size=...)` or the
+  connection sets another size; `MAX_UPLOAD_SIZE` still applies when neither does. A server or
+  proxy that refuses the first chunk as too large (`413`) gets the file in smaller chunks, down
+  to 5,000 bytes, and the connection keeps the size it took (#95).
+- The type of an upload comes from its extension; python-magic is used only with
+  `CHEMOTION_API_LIBMAGIC=1`. Importing it could hang on Windows. The ELN stores the type it
+  determines itself (#99).
+- `Reaction.save()` recomputes equivalents and the yield only for a new reaction or after a
+  stoichiometric change (a material added or removed, an amount, purity, density, molarity,
+  coefficient, the reference, a molecular weight or gas data), as the web interface does. A
+  text-only save rewrote the stored yield and cleared solvent equivalents.
+  `save(update_equivalents=True/False)` decides it explicitly (#96).
+- A saved, unchanged sample added to a reaction or a well is no longer saved first
+  (`Sample.has_unsaved_changes()`); the ELN creates the split when the reaction is saved. `a + b`
+  of two material lists is a plain list and writes nothing; `+=` still adds splits (#97).
+- `dataset.attachments.add_file(path)` adds another file to a dataset instead of raising
+  `NotImplementedError` (#100).
+- Analyses added to a sample, reaction or research plan right after its first save were dropped
+  on the next save; the element now takes its container from the create response (#106).
+- `Reaction.scaled_copy` sets each material's coefficient from its source material (#106).
+
+### Changed
+
+- python-magic is no longer a dependency but the extra `chemotion-api[magic]`. With
+  `CHEMOTION_API_LIBMAGIC=1` and python-magic missing, adding a file raises `ImportError` with the
+  install hint (#106).
 
 ### MCP server (M1)
 
