@@ -1499,6 +1499,13 @@ class Reaction(AbstractElement):
             else:
                 target_list.append(source)
                 child = target_list[-1]
+            # Set here, as the web interface's copy keeps them: the coefficient, the waste flag and
+            # the label display are the source's place in its reaction, which a split or copy of
+            # the sample need not carry.
+            for field in ('coefficient', 'waste', 'show_label'):
+                value = source.properties[field]
+                if child.properties[field] != value:
+                    child.properties[field] = value
             if role == 'products':
                 real = source.properties['real_amount']
                 if include_products and real['value'] is not None:

@@ -80,9 +80,14 @@ def test_python_magic_is_used_when_asked_for(fake_magic, monkeypatch, tmp_path):
     assert fake_magic.used == 1
 
 
-def test_asked_for_but_unavailable_falls_back_to_the_extension(monkeypatch, tmp_path):
+def test_asked_for_but_libmagic_unavailable_falls_back_to_the_extension(fake_magic, monkeypatch, tmp_path):
+    """python-magic is installed but cannot load the native libmagic. (Without python-magic at all
+    the request raises; see test_issue_106_python_magic_extra.py.)"""
     monkeypatch.setenv(LIBMAGIC_ENV, '1')
-    monkeypatch.setitem(sys.modules, 'magic', None)       # `import magic` raises ImportError
+
+    def no_libmagic(mime=False):
+        raise ImportError('failed to find libmagic.  Check your installation')
+    fake_magic.Magic = no_libmagic
     f = tmp_path / 'notes.txt'
     f.write_text('x')
     assert guess_mime_type(str(f)) == 'text/plain'
