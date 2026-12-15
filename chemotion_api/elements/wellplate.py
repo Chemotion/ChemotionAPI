@@ -55,7 +55,7 @@ class WellplateCol(MutableMapping):
 
         Putting an existing sample into a well creates a subsample, which is why assignment goes
         through :meth:`~chemotion_api.elements.sample.Sample.split`. Note that ``split()`` saves
-        the source sample, so this performs a request.
+        the source sample first if it is new or has unsaved changes, which is a request.
         """
         self.store[self._keytransform(key)] = value.split() if value is not None else None
 
@@ -63,7 +63,7 @@ class WellplateCol(MutableMapping):
         """Put a sample that already belongs to this well into it, as-is.
 
         Parsing the server's own payload must not go through ``__setitem__``: that splits, and
-        ``split()`` PUTs the source sample and returns a *new, unsaved* subsample labelled
+        ``split()`` could PUT the source sample and returns a *new, unsaved* subsample labelled
         ``…-NaN``. Merely reading a wellplate therefore wrote to the server once per occupied
         well and then held samples that were not the ones on the plate — so a subsequent save
         replaced every well's contents.

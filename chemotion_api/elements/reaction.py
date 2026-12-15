@@ -75,7 +75,8 @@ class MaterialList(TypedList):
     If you add a sample to the starting materials or reactants using the standard list-methods,
     a split of the sample is created and added to the list. Products get a copy of the sample.
     Solvents and purification solvents are added as they are.
-    Splitting and copying save the original sample first.
+    Splitting and copying save the original sample first if it is new or has unsaved changes.
+    ``a + b`` returns a plain list and adds nothing.
 
     In order to avoid the splitting and the pre saving use the 'append_no_split'
     method. It adds the sample itself, but like the other methods it assigns the reaction, role and position
@@ -98,6 +99,11 @@ class MaterialList(TypedList):
         # The entries an item or slice assignment replaces: they are leaving the list, so they are
         # no duplicates.
         self._replacing: tuple[Sample, ...] = ()
+
+    def __add__(self, other) -> list:  # type: ignore[override]
+        """``a + b`` is a plain list of the samples of both, as for any list: reading two material
+        lists together changes neither, and splits or saves nothing. ``+=`` adds to the list."""
+        return list(self) + list(other)
 
     def __setitem__(self, index, element):
         if isinstance(index, slice):
@@ -1453,8 +1459,9 @@ class Reaction(AbstractElement):
         dangerous products are copied. Not copied: variations, analyses, segments, literature,
         timestamps and status.
 
-        The new reaction is saved. Several requests are made (the source samples are saved for
-        splitting, then the reaction); a failure part-way leaves what was already written.
+        The new reaction is saved. Several requests are made (source samples with unsaved changes
+        are saved for splitting, then the reaction); a failure part-way leaves what was already
+        written.
 
         :param collection: the :class:`~chemotion_api.collection.Collection` for the new reaction
         :param factor: the factor, greater than 0 (give this or ``target``)
