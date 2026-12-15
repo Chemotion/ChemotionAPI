@@ -656,10 +656,15 @@ class Sample(AbstractElement):
         self._link_baseline: dict[str, Any] = {}
         # Set while the client itself writes a link field (see `_internal_link_write`).
         self._internal_link_writes = 0
+        # The record as last parsed from the server, for `has_unsaved_changes()`.
+        self._loaded_record: dict | None = None
         super().__init__(*args, **kwargs)
 
     def _set_json_data(self, json_data):
         super()._set_json_data(json_data)
+        # Kept apart from `json_data`, which takes edits later: the `name` setter writes into it,
+        # and serialising writes segment and analysis edits into it.
+        self._loaded_record = copy.deepcopy(json_data)
         self._molecule = Molecule(json_data.get('molecule'))
         self._svg_file = json_data.get('sample_svg_file')
         self.is_split = json_data.get('is_split', False)
@@ -1265,9 +1270,10 @@ class Sample(AbstractElement):
                 if dataset.json_data.get('is_new') or (dataset._attachments is not None
                                                        and dataset._attachments._to_uploads):
                     return True
-        # The record as loaded, copied before serialising: serialising writes analysis edits
-        # into `json_data`.
-        stored_record = copy.deepcopy(self.json_data)
+        # The record as last loaded, not `json_data`: the `name` setter and an earlier
+        # serialisation (`clean_data()`, also this method's own) write edits into `json_data`.
+        loaded = self._loaded_record if self._loaded_record is not None else self.json_data
+        stored_record = copy.deepcopy(loaded)
         try:
             current = self.clean_data()
             stored = Sample(generic_segments=self._generic_segments, session=self._session,

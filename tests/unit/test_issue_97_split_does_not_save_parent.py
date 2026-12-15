@@ -149,3 +149,24 @@ def test_adding_to_a_material_list_in_place_still_splits(saves):
     materials += [_loaded_sample()]
     assert reaction.starting_materials[0].is_new
     assert reaction.starting_materials[0].json_data['parent_id'] == 2
+
+
+def test_a_renamed_sample_has_unsaved_changes():
+    """The `name` setter writes into `json_data`; the comparison is with the record as loaded."""
+    sample = _loaded_sample()
+    sample.name = 'renamed'
+    assert sample.has_unsaved_changes()
+
+
+def test_asking_twice_still_sees_an_analysis_change():
+    """Serialising writes analysis edits into `json_data`, so the first call must not hide them."""
+    container = {'id': 10, 'container_type': 'root', 'name': 'root', 'description': '', 'extended_metadata': {},
+                 'children': [{'id': 11, 'container_type': 'analyses', 'name': '', 'description': '',
+                               'extended_metadata': {}, 'children': [
+                                   {'id': 12, 'container_type': 'analysis', 'name': 'NMR', 'description': 'old',
+                                    'extended_metadata': {'kind': 'x'}, 'children': []}]}]}
+    sample = Sample(SEGMENTS, SESSION, json_data=_sample_json(2) | {'container': container})
+    sample._data_loaded = True
+    sample.analyses[0]['description'] = 'new'
+    assert sample.has_unsaved_changes()
+    assert sample.has_unsaved_changes()

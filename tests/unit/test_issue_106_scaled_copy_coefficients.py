@@ -25,7 +25,7 @@ def _from_sample_record(source):
     data = _sample_json(None, mw=source.molecule['molecular_weight'])
     data |= {'is_new': True, 'parent_id': source.id, 'target_amount_value': source.properties['target_amount']['value'],
              'target_amount_unit': source.properties['target_amount']['unit']}
-    for field in ('coefficient', 'reference', 'equivalent', 'position'):
+    for field in ('coefficient', 'reference', 'equivalent', 'position', 'waste', 'show_label'):
         data.pop(field, None)
     return Sample(SEGMENTS, SESSION, json_data=data)
 
@@ -83,3 +83,15 @@ def test_amounts_reference_and_equivalents_are_as_before(offline):
     assert copy.reactants[0].properties['equivalent'] == pytest.approx(
         source.reactants[0].properties['equivalent'])
     assert copy.products[0].properties['real_amount']['value'] is None
+
+
+def test_the_scaled_copy_keeps_waste_and_show_label(offline):
+    """Also the place in the reaction: the web interface's copy clones each material with them."""
+    source = _source()
+    source.reactants[0].properties['waste'] = True
+    source.reactants[0].properties['show_label'] = True
+    copy = source.scaled_copy(_Collection(), factor=2)
+    assert copy.reactants[0].properties['waste'] is True
+    assert copy.reactants[0].properties['show_label'] is True
+    sent = copy.reactants[0].clean_data()
+    assert sent['waste'] is True and sent['show_label'] is True
