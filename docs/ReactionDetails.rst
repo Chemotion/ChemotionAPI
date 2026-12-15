@@ -3,10 +3,15 @@ Reaction
 
 A reaction has five material lists: starting materials, reactants, products, solvents and purification solvents
 (:class:`chemotion_api.elements.reaction.MaterialList`). Adding a sample to the starting materials or reactants
-adds a split of it, adding it to the products adds a copy.
+adds a split of it, adding it to the products adds a copy. The sample itself is saved first only if it is new or has
+unsaved changes (:meth:`chemotion_api.elements.sample.Sample.has_unsaved_changes`); the ELN creates the split when
+the reaction is saved. ``a + b`` of two material lists is a plain list and adds nothing.
 :meth:`chemotion_api.elements.reaction.MaterialList.append_no_split` adds the sample itself. In both cases the
 reaction, role and position of the sample are set and its amount is initialized. Saving the reaction recomputes the
-equivalents (and the yields of the products) from the amounts and the reference material.
+equivalents (and the yields of the products) from the amounts and the reference material if a material was added or
+removed, or an amount, purity, density, molarity, coefficient, the reference or the gas data changed since the
+reaction was loaded or last saved. Otherwise they are saved as stored, as in the web interface: a text-only change
+keeps a yield entered there. ``save(update_equivalents=True)`` recomputes them in any case.
 
 A sample can be in a reaction only once. Adding a sample the reaction already holds, in any of the five lists
 (the same object or the same id), raises ``ValueError``: the ELN keeps one link per sample and would drop the

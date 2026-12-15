@@ -209,7 +209,8 @@ class Analyses(AttrAccessMixin, dict):
         """
         Uploads a datafile and creates a new dataset. The file is uploaded when the element is saved.
         The Chemotion Instance will convert the data file and create a metadata set accordingly.
-        However, this process only works if a Converter profile has been created
+        However, this process only works if a Converter profile has been created.
+        Further files are added with ``dataset.attachments.add_file(path)``.
 
         :param file_path: the path on your local device to the datafile
         :return: A new Dataset object
@@ -1113,8 +1114,14 @@ class AbstractElement:
         if res.status_code != 200 and res.status_code != 201:
             raise request_error(res, f'saving {self.element_type} {"(new)" if is_created else self.id}')
         if is_created:
-            res_json = res.json()
-            res_json = merge_dicts(self.json_data, self._record_from_create(res_json))
+            record = self._record_from_create(res.json())
+            res_json = merge_dicts(self.json_data, record)
+            if isinstance(record, dict) and isinstance(record.get('container'), dict):
+                # The server's container, not the merge: its containers carry no `is_new`, so the
+                # merge kept the local `is_new: True` on the root and analyses containers. The
+                # update route ignores a root container marked new, so analyses added after the
+                # create were dropped on the next save without an error.
+                res_json['container'] = record['container']
             self._set_json_data(res_json)
         if self.attachments is not None:
             self.attachments.save(self.id, self._attachable_type or

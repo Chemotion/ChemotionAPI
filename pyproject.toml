@@ -9,7 +9,6 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
     "requests>=2.32.3,<3",
     "python-dateutil>=2.9.0,<3",
-    "python-magic>=0.4.27,<0.5",
     "click>=8.1.7,<9",
     "jinja2>=3.1.6,<4",
     "pyyaml>=6.0.1,<7",
@@ -21,6 +20,8 @@ dependencies = [
 [project.optional-dependencies]
 # The MCP server (`chemotion_api mcp`); the SDK is imported by chemotion_api.mcp.server only.
 mcp = ["mcp>=2.3,<3"]
+# Upload types from the file's content (CHEMOTION_API_LIBMAGIC=1); the default is the extension.
+magic = ["python-magic>=0.4.27,<0.5"]
 
 [project.scripts]
 chemotion_api = "chemotion_api.__main__:cli"

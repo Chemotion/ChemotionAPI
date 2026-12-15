@@ -47,6 +47,10 @@ uv sync --all-groups      # or: just sync
 pip install .
 ```
 
+The type of an uploaded file is guessed from its extension. To read it from the file's content
+with libmagic instead, install the `magic` extra (`pip install '.[magic]'`, which needs the native
+libmagic, see [docs/Examples.rst](docs/Examples.rst)) and set `CHEMOTION_API_LIBMAGIC=1`.
+
 ## Development tasks
 
 Rules for code that talks to the ELN are in [CONTRIBUTING.md](CONTRIBUTING.md).
